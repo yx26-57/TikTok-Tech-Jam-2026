@@ -1,0 +1,7 @@
+{
+  "valid": {"GAUC": 0.6676803827285767, "nDCG@5": 0.5365485548973083, "primary": 0.6021144390106201, "users": 22377, "rows": 124909},
+  "primary": 0.6021144390106201,
+  "epoch_best": 8,
+  "seed": 0,
+  "note": "single-seed result; see iteration 008 for the multi-seed robustness check that retracts this as 'current best'"
+}

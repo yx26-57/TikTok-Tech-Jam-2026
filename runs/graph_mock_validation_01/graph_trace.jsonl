@@ -1,0 +1,26 @@
+{"t": 1788087245.176, "node": "memory", "iteration": 1, "records": 1, "best_score": "0.60144", "budget_left": 9}
+{"t": 1788087245.177, "node": "planner", "direction": "Add a DeepFM-style nonlinear MLP interaction head on top of FM's logits."}
+{"t": 1788087245.195, "node": "researcher", "retrieved": ["measured-deepfm", "measured-aux-tasks", "measured-plain-mlp"]}
+{"t": 1788087245.197, "node": "proposal", "file": "model.py", "model": "fm_deep", "loss": "pointwise"}
+{"t": 1788087245.199, "node": "validator", "verdict": "valid"}
+{"t": 1788087346.462, "node": "ml", "result": "ok", "primary": "0.60394"}
+{"t": 1788087346.465, "node": "evaluator", "primary": "0.60394", "before": "0.60144", "delta": "+0.00250", "improved": true, "GAUC": "0.6705", "nDCG5": "0.5376"}
+{"t": 1788087346.466, "node": "reflector", "verdict": "IMPROVED"}
+{"t": 1788087346.467, "node": "checkpoint", "promoted": "model.py", "new_best": "0.60394"}
+{"t": 1788087346.469, "node": "convergence", "converged": false, "reason": "continue", "best": "0.60394"}
+{"t": 1788087346.469, "node": "memory", "iteration": 2, "records": 2, "best_score": "0.60394", "budget_left": 6}
+{"t": 1788087346.47, "node": "planner", "direction": "Try a cross network over the embeddings."}
+{"t": 1788087346.473, "node": "researcher", "retrieved": ["measured-dcn-variants", "technique-xdeepfm", "measured-capacity-and-features"]}
+{"t": 1788087346.473, "node": "proposal", "file": "model.py", "model": "fm_cross", "loss": "pointwise"}
+{"t": 1788087346.474, "node": "recovery", "reason": "MODEL key 'fm_cross' never appears in the model.py source \u2014 it must be registered in MODEL_REGISTRY"}
+{"t": 1788087346.475, "node": "convergence", "converged": false, "reason": "continue", "best": "0.60394"}
+{"t": 1788087346.476, "node": "memory", "iteration": 3, "records": 3, "best_score": "0.60394", "budget_left": 4}
+{"t": 1788087346.479, "node": "planner", "direction": "Re-run the plain FM baseline as a no-op control."}
+{"t": 1788087346.481, "node": "researcher", "retrieved": ["measured-ceiling", "measured-aux-tasks", "measured-ranking-losses"]}
+{"t": 1788087346.481, "node": "proposal", "file": "data.py", "model": "fm", "loss": "pointwise"}
+{"t": 1788087346.483, "node": "validator", "verdict": "valid"}
+{"t": 1788087462.739, "node": "ml", "result": "ok", "primary": "0.60144"}
+{"t": 1788087462.741, "node": "evaluator", "primary": "0.60144", "before": "0.60394", "delta": "-0.00250", "improved": false, "GAUC": "0.6671", "nDCG5": "0.5358"}
+{"t": 1788087462.742, "node": "reflector", "verdict": "NO_EFFECT"}
+{"t": 1788087462.742, "node": "recovery", "reason": "did not beat best-so-far by >0.001"}
+{"t": 1788087462.746, "node": "convergence", "converged": true, "reason": "llm_budget_exhausted (8/9 requests used)", "best": "0.60394"}

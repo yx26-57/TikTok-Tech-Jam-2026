@@ -1,0 +1,12 @@
+{
+  "sweep": {
+    "lr_0.001_default": {"primary": 0.5984634160995483, "GAUC": 0.663226842880249, "nDCG@5": 0.5337000489234924, "epoch_stopped": 9},
+    "lr_0.0005": {"primary": 0.598741888999939, "epoch_stopped": 9},
+    "lr_0.0002": {"primary": 0.5996931791305542, "epoch_stopped": 18},
+    "lr_0.0001": {"primary": 0.5995151996612549, "GAUC": 0.6644591689109802, "nDCG@5": 0.5345711708068848, "epoch_stopped": 26}
+  },
+  "best_in_sweep": "lr_0.0002",
+  "best_primary": 0.5996931791305542,
+  "baseline_primary": 0.6014695167541504,
+  "current_best_primary_unaffected": 0.601820707321167
+}

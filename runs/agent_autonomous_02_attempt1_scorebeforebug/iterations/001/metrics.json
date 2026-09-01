@@ -1,0 +1,28 @@
+{
+  "iteration": 1,
+  "hypothesis": "Implement a PyTorch DeepFM model (`FMDeepFM`) combining 1D linear embeddings, 2D Factorization Machine bilinear feature interactions, and a non-linear 2-layer MLP over concatenated field embeddings. Prior manual runs showed that moving beyond FM's fixed bilinear interaction form to DeepFM was the single structural change that delivered a robust +0.0028 primary score improvement over baseline.",
+  "file": "model.py",
+  "model": "fm_deep",
+  "loss": "pointwise",
+  "score_before": 0.6014402310053507,
+  "score_after": 0.6039401491483053,
+  "score_after_std": 0.00014462305651794899,
+  "metrics": {
+    "primary": 0.6039401491483053,
+    "primary_std": 0.00014462305651794899,
+    "per_seed": {
+      "0": 0.6040211915969849,
+      "1": 0.6040260791778564,
+      "2": 0.6037731766700745
+    },
+    "valid": {
+      "GAUC": 0.6704611778259277,
+      "nDCG@5": 0.537581205368042,
+      "primary": 0.6040211915969849,
+      "users": 22377,
+      "rows": 124909
+    }
+  },
+  "kept": true,
+  "error": null
+}

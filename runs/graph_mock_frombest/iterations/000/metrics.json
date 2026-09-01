@@ -1,0 +1,37 @@
+{
+  "iteration": 0,
+  "hypothesis": "(baseline reproduction, unmodified starter kit)",
+  "file": null,
+  "model": "fm_deep",
+  "loss": "pointwise",
+  "score_before": null,
+  "score_after": 0.6041872898737589,
+  "score_after_std": 0.00031218828939153393,
+  "metrics": {
+    "primary": 0.6041872898737589,
+    "primary_std": 0.00031218828939153393,
+    "per_seed": {
+      "0": 0.6041113138198853,
+      "1": 0.6045304536819458,
+      "2": 0.6039201021194458
+    },
+    "valid": {
+      "GAUC": 0.6706963181495667,
+      "nDCG@5": 0.5375263094902039,
+      "primary": 0.6041113138198853,
+      "users": 22377,
+      "rows": 124909
+    }
+  },
+  "kept": true,
+  "error": null,
+  "diff": null,
+  "code": null,
+  "reflection": null,
+  "plan": null,
+  "candidates": null,
+  "selected": null,
+  "expected_value": null,
+  "knowledge_used": null,
+  "ml_seconds": null
+}

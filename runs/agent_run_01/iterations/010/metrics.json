@@ -1,0 +1,14 @@
+{
+  "seeds": {
+    "seed0": {"GAUC": 0.6706963181495667, "nDCG@5": 0.5375263094902039, "primary": 0.6041113138198853, "epoch_best": 3},
+    "seed1": {"primary": 0.6045304536819458},
+    "seed2": {"primary": 0.6039201021194458}
+  },
+  "mean_primary": 0.60419,
+  "std_primary": 0.00031,
+  "baseline_mean_primary": 0.60144,
+  "baseline_std_primary": 0.00034,
+  "gap_vs_baseline": 0.00275,
+  "gap_in_std_units": 8.1,
+  "verdict": "robust improvement, confirmed across 3 seeds"
+}

@@ -1,0 +1,83 @@
+--- a/model.py
++++ b/model.py
+@@ -3,7 +3,7 @@
+ FM is the official baseline model (copied verbatim from the starter kit).
+ FMDeepFM adds a non-linear deep MLP interaction head over concatenated embeddings.
+ FMXDeepFM adds explicit pairwise dot-product interaction features into the deep MLP head.
+-FMDCN adds a DCN-v2 vector-level cross network running in parallel with the deep MLP head.
++FMDCN adds a LayerNorm-stabilized DCN-v2 vector-level cross network running in parallel with the deep MLP head.
+ 
+ Contract: every class registered in MODEL_REGISTRY must implement
+     step(X, y) -> float loss           # one gradient step on a batch
+@@ -91,7 +91,6 @@
+         self.deep = nn.Sequential(*layers)
+ 
+     def forward(self, x):
+-        # x: (B, F)
+         linear_out = self.w_0 + self.w(x).squeeze(-1).sum(dim=1)
+         emb = self.v(x)  # (B, F, k)
+         sum_emb = emb.sum(dim=1)
+@@ -167,7 +166,6 @@
+         layers.append(nn.Linear(in_dim, 1))
+         self.deep = nn.Sequential(*layers)
+ 
+-        # Pre-compute upper triangular indices for pairwise dot products
+         r, c = torch.triu_indices(num_fields, num_fields, offset=1)
+         self.register_buffer("row_idx", r)
+         self.register_buffer("col_idx", c)
+@@ -180,7 +178,6 @@
+         sq_sum_emb = sum_emb ** 2
+         fm_out = 0.5 * (sq_sum_emb - sum_sq_emb).sum(dim=1)
+ 
+-        # Pairwise dot products: (B, num_pairs)
+         v_i = emb[:, self.row_idx, :]  # (B, num_pairs, k)
+         v_j = emb[:, self.col_idx, :]  # (B, num_pairs, k)
+         pairwise_dots = (v_i * v_j).sum(dim=-1)  # (B, num_pairs)
+@@ -254,30 +251,41 @@
+         nn.init.zeros_(self.w.weight)
+ 
+         in_dim = num_fields * k
++        self.emb_ln = nn.LayerNorm(in_dim)
+         self.cross_net = CrossNetworkV2(in_dim, num_layers=cross_layers)
+ 
+         deep_layers = []
+         curr_dim = in_dim
+         for h in hidden_dims:
+             deep_layers.append(nn.Linear(curr_dim, h))
++            deep_layers.append(nn.LayerNorm(h))
+             deep_layers.append(nn.ReLU())
+             if dropout > 0:
+                 deep_layers.append(nn.Dropout(dropout))
+             curr_dim = h
+         self.deep_net = nn.Sequential(*deep_layers)
+ 
++        self.head_ln = nn.LayerNorm(in_dim + curr_dim)
+         self.head = nn.Linear(in_dim + curr_dim, 1)
+ 
+     def forward(self, x):
+         linear_out = self.w_0 + self.w(x).squeeze(-1).sum(dim=1)
+         emb = self.v(x)  # (B, F, k)
++
++        sum_emb = emb.sum(dim=1)
++        sum_sq_emb = (emb ** 2).sum(dim=1)
++        sq_sum_emb = sum_emb ** 2
++        fm_out = 0.5 * (sq_sum_emb - sum_sq_emb).sum(dim=1)
++
+         x0 = emb.view(x.size(0), -1)
+-
+-        cross_out = self.cross_net(x0)
+-        deep_out = self.deep_net(x0)
+-
+-        out = self.head(torch.cat([cross_out, deep_out], dim=-1)).squeeze(-1)
+-        return linear_out + out
++        x0_norm = self.emb_ln(x0)
++
++        cross_out = self.cross_net(x0_norm)
++        deep_out = self.deep_net(x0_norm)
++
++        combined = self.head_ln(torch.cat([cross_out, deep_out], dim=-1))
++        out = self.head(combined).squeeze(-1)
++        return linear_out + fm_out + out
+ 
+ 
+ class FMDCN:

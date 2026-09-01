@@ -1,0 +1,124 @@
+--- a/model.py
++++ b/model.py
+@@ -5,6 +5,7 @@
+ FMXDeepFM adds explicit pairwise dot-product interaction features into the deep MLP head.
+ FMDCN adds a DCN-v2 vector-level cross network running in parallel with the deep MLP head.
+ FMDLRM implements Meta's DLRM with explicit pairwise dot-product interaction layer feeding a top MLP.
++FMFiBiNet implements FiBiNET with SENET dynamic field reweighting and bilinear pairwise feature interactions.
+ 
+ Contract: every class registered in MODEL_REGISTRY must implement
+     step(X, y) -> float loss           # one gradient step on a batch
+@@ -395,10 +396,113 @@
+         self.net.load_state_dict(state)
+ 
+ 
++class FiBiNetModule(nn.Module):
++    def __init__(self, dim, num_fields=5, k=16, hidden_dims=(64, 32), dropout=0.1, reduction_ratio=2):
++        super().__init__()
++        self.num_fields = num_fields
++        self.k = k
++        self.w_0 = nn.Parameter(torch.zeros(1))
++        self.w = nn.Embedding(dim, 1)
++        self.v = nn.Embedding(dim, k)
++
++        nn.init.normal_(self.v.weight, std=0.01)
++        nn.init.zeros_(self.w.weight)
++
++        # SENET Squeeze-and-Excitation Layer
++        reduced_dim = max(1, num_fields // reduction_ratio)
++        self.senet_mlp = nn.Sequential(
++            nn.Linear(num_fields, reduced_dim),
++            nn.ReLU(),
++            nn.Linear(reduced_dim, num_fields),
++            nn.Sigmoid()
++        )
++
++        num_pairs = (num_fields * (num_fields - 1)) // 2
++        # Bilinear interaction matrices for each field pair
++        self.W_bilinear = nn.Parameter(torch.empty(num_pairs, k, k))
++        nn.init.normal_(self.W_bilinear, std=0.01)
++
++        in_dim = num_fields * k + num_pairs
++
++        layers = []
++        for h in hidden_dims:
++            layers.append(nn.Linear(in_dim, h))
++            layers.append(nn.ReLU())
++            if dropout > 0:
++                layers.append(nn.Dropout(dropout))
++            in_dim = h
++        layers.append(nn.Linear(in_dim, 1))
++        self.top_mlp = nn.Sequential(*layers)
++
++        r, c = torch.triu_indices(num_fields, num_fields, offset=1)
++        self.register_buffer("row_idx", r)
++        self.register_buffer("col_idx", c)
++
++    def forward(self, x):
++        linear_out = self.w_0 + self.w(x).squeeze(-1).sum(dim=1)
++        emb = self.v(x)  # (B, F, k)
++
++        # SENET field reweighting
++        squeeze = emb.mean(dim=-1)  # (B, F)
++        excitation = self.senet_mlp(squeeze)  # (B, F)
++        emb_senet = emb * excitation.unsqueeze(-1)  # (B, F, k)
++
++        # Pairwise bilinear interactions on SENET embeddings
++        v_i = emb_senet[:, self.row_idx, :]  # (B, num_pairs, k)
++        v_j = emb_senet[:, self.col_idx, :]  # (B, num_pairs, k)
++
++        # v_i W_ij v_j^T
++        v_i_W = torch.matmul(v_i.unsqueeze(2), self.W_bilinear).squeeze(2)  # (B, num_pairs, k)
++        pairwise_bilinear = (v_i_W * v_j).sum(dim=-1)  # (B, num_pairs)
++
++        deep_in = torch.cat([emb_senet.reshape(x.size(0), -1), pairwise_bilinear], dim=-1)
++        top_out = self.top_mlp(deep_in).squeeze(-1)
++
++        return linear_out + top_out
++
++
++class FMFiBiNet:
++    def __init__(self, dim, k=16, lr=0.001, l2=1e-6, seed=0):
++        torch.manual_seed(seed)
++        np.random.seed(seed)
++        self.net = FiBiNetModule(dim, num_fields=5, k=k)
++        self.optimizer = torch.optim.Adam(self.net.parameters(), lr=lr, weight_decay=l2)
++        self.criterion = nn.BCEWithLogitsLoss()
++
++    def step(self, X, y):
++        self.net.train()
++        X_t = torch.tensor(X, dtype=torch.long)
++        y_t = torch.tensor(y, dtype=torch.float32)
++
++        self.optimizer.zero_grad()
++        logits = self.net(X_t)
++        loss = self.criterion(logits, y_t)
++        loss.backward()
++        self.optimizer.step()
++        return loss.item()
++
++    def predict(self, X, bs=200_000):
++        self.net.eval()
++        preds = []
++        with torch.no_grad():
++            for i in range(0, len(X), bs):
++                X_t = torch.tensor(X[i:i + bs], dtype=torch.long)
++                logits = self.net(X_t)
++                preds.append(logits.cpu().numpy())
++        return np.concatenate(preds)
++
++    def state(self):
++        return {k: v.cpu().clone() for k, v in self.net.state_dict().items()}
++
++    def load_state(self, state):
++        self.net.load_state_dict(state)
++
++
+ MODEL_REGISTRY = {
+     "fm": FM,
+     "fm_deep": FMDeepFM,
+     "fm_xdeep": FMXDeepFM,
+     "fm_dcn": FMDCN,
+     "fm_dlrm": FMDLRM,
++    "fm_fibinet": FMFiBiNet,
+ }

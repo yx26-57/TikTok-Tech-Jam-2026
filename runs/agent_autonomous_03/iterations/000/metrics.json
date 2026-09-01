@@ -1,0 +1,25 @@
+{
+  "iteration": 0,
+  "hypothesis": "(baseline reproduction, unmodified starter kit)",
+  "file": null,
+  "score_before": null,
+  "score_after": 0.6014402310053507,
+  "metrics": {
+    "primary": 0.6014402310053507,
+    "primary_std": 0.000336234029442833,
+    "per_seed": {
+      "0": 0.6014695167541504,
+      "1": 0.6017608642578125,
+      "2": 0.6010903120040894
+    },
+    "valid": {
+      "GAUC": 0.6671333909034729,
+      "nDCG@5": 0.5358057022094727,
+      "primary": 0.6014695167541504,
+      "users": 22377,
+      "rows": 124909
+    }
+  },
+  "kept": true,
+  "error": null
+}

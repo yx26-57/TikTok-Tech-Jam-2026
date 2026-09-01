@@ -1,0 +1,106 @@
+
+===== run_xgboost.py =====
+[23:07:11] Loading + encoding data...
+[23:07:28] train=1141112 valid=124909 fields=['user_id', 'video_id', 'author_id', 'tab', 'dur_bucket'] dim=40260
+[23:13:10] => XGBoost (native categorical, 300 trees): primary=0.59181 (std 0.00023) GAUC=0.6531 nDCG@5=0.5305  delta_vs_FM=-0.00963 (-3.9% of headroom)  [342s]
+===== run_xgboost.py: OK [360s] =====
+
+===== run_deep_mlp.py =====
+[23:13:13] Loading + encoding data...
+[23:13:27] train=1141112 valid=124909 fields=['user_id', 'video_id', 'author_id', 'tab', 'dur_bucket'] dim=40260
+    seed 0 epoch 0: valid primary=0.60109
+    seed 0 epoch 1: valid primary=0.60031
+    seed 0 epoch 2: valid primary=0.59633
+    seed 0 epoch 3: valid primary=0.58979
+    seed 0 epoch 4: valid primary=0.57644
+    seed 0 epoch 5: valid primary=0.56886
+    seed 1 epoch 0: valid primary=0.59952
+    seed 1 epoch 1: valid primary=0.59909
+    seed 1 epoch 2: valid primary=0.59523
+    seed 1 epoch 3: valid primary=0.58688
+    seed 1 epoch 4: valid primary=0.57429
+    seed 1 epoch 5: valid primary=0.56766
+    seed 2 epoch 0: valid primary=0.60106
+    seed 2 epoch 1: valid primary=0.59964
+    seed 2 epoch 2: valid primary=0.59735
+    seed 2 epoch 3: valid primary=0.58720
+    seed 2 epoch 4: valid primary=0.57980
+    seed 2 epoch 5: valid primary=0.57063
+[23:17:38] => Deep MLP (torch, emb=32, [256,128,64], 6 epochs, best-epoch): primary=0.60056 (std 0.00073) GAUC=0.6660 nDCG@5=0.5352  delta_vs_FM=-0.00088 (-0.4% of headroom)  [252s] — best epoch per seed by valid primary (exploratory probe only)
+===== run_deep_mlp.py: OK [269s] =====
+
+===== run_dcn.py =====
+[23:17:40] Loading + encoding data...
+[23:17:53] train=1141112 valid=124909 fields=['user_id', 'video_id', 'author_id', 'tab', 'dur_bucket'] dim=40260
+    seed 0 epoch 0: valid primary=0.60243
+    seed 0 epoch 1: valid primary=0.59998
+    seed 0 epoch 2: valid primary=0.59701
+    seed 0 epoch 3: valid primary=0.59040
+    seed 0 epoch 4: valid primary=0.58049
+    seed 0 epoch 5: valid primary=0.57218
+    seed 1 epoch 0: valid primary=0.60063
+    seed 1 epoch 1: valid primary=0.60020
+    seed 1 epoch 2: valid primary=0.59642
+    seed 1 epoch 3: valid primary=0.58556
+    seed 1 epoch 4: valid primary=0.57639
+    seed 1 epoch 5: valid primary=0.57259
+    seed 2 epoch 0: valid primary=0.60190
+    seed 2 epoch 1: valid primary=0.60076
+    seed 2 epoch 2: valid primary=0.59844
+    seed 2 epoch 3: valid primary=0.58926
+    seed 2 epoch 4: valid primary=0.58155
+    seed 2 epoch 5: valid primary=0.57248
+[23:20:52] => Deep & Cross Network (torch, emb=32, 3 cross layers + [128,64] deep, 6 epochs): primary=0.60165 (std 0.00076) GAUC=0.6676 nDCG@5=0.5357  delta_vs_FM=+0.00021 (+0.1% of headroom)  [179s] — best epoch per seed by valid primary (exploratory probe only)
+===== run_dcn.py: OK [193s] =====
+
+===== run_wide_deep.py =====
+[23:20:53] Loading + encoding data...
+[23:21:06] train=1141112 valid=124909 fields=['user_id', 'video_id', 'author_id', 'tab', 'dur_bucket'] dim=40260
+    seed 0 epoch 0: valid primary=0.60141
+    seed 0 epoch 1: valid primary=0.60089
+    seed 0 epoch 2: valid primary=0.59691
+    seed 0 epoch 3: valid primary=0.58828
+    seed 0 epoch 4: valid primary=0.57674
+    seed 0 epoch 5: valid primary=0.56979
+    seed 1 epoch 0: valid primary=0.60068
+    seed 1 epoch 1: valid primary=0.60069
+    seed 1 epoch 2: valid primary=0.59584
+    seed 1 epoch 3: valid primary=0.58934
+    seed 1 epoch 4: valid primary=0.57857
+    seed 1 epoch 5: valid primary=0.57257
+    seed 2 epoch 0: valid primary=0.60122
+    seed 2 epoch 1: valid primary=0.60043
+    seed 2 epoch 2: valid primary=0.59818
+    seed 2 epoch 3: valid primary=0.58792
+    seed 2 epoch 4: valid primary=0.57518
+    seed 2 epoch 5: valid primary=0.56725
+[23:25:21] => Wide & Deep (torch, emb=32, [256,128,64], 6 epochs): primary=0.60111 (std 0.00030) GAUC=0.6668 nDCG@5=0.5354  delta_vs_FM=-0.00033 (-0.1% of headroom)  [255s] — best epoch per seed by valid primary (exploratory probe only)
+===== run_wide_deep.py: OK [269s] =====
+
+===== run_tf_mlp.py =====
+WARNING: All log messages before absl::InitializeLog() is called are written to STDERR
+I0000 00:00:1788045922.243326    2428 port.cc:153] oneDNN custom operations are on. You may see slightly different numerical results due to floating-point round-off errors from different computation orders. To turn them off, set the environment variable `TF_ENABLE_ONEDNN_OPTS=0`.
+WARNING: All log messages before absl::InitializeLog() is called are written to STDERR
+I0000 00:00:1788045924.169462    2428 port.cc:153] oneDNN custom operations are on. You may see slightly different numerical results due to floating-point round-off errors from different computation orders. To turn them off, set the environment variable `TF_ENABLE_ONEDNN_OPTS=0`.
+[23:25:25] Loading + encoding data...
+[23:25:40] train=1141112 valid=124909 fields=['user_id', 'video_id', 'author_id', 'tab', 'dur_bucket'] dim=40260
+    seed 0 epoch 0: valid primary=0.59414
+    seed 0 epoch 1: valid primary=0.60100
+    seed 0 epoch 2: valid primary=0.60062
+    seed 0 epoch 3: valid primary=0.59607
+    seed 0 epoch 4: valid primary=0.58904
+    seed 0 epoch 5: valid primary=0.58020
+    seed 1 epoch 0: valid primary=0.59854
+    seed 1 epoch 1: valid primary=0.60140
+    seed 1 epoch 2: valid primary=0.59954
+    seed 1 epoch 3: valid primary=0.59524
+    seed 1 epoch 4: valid primary=0.58634
+    seed 1 epoch 5: valid primary=0.58102
+    seed 2 epoch 0: valid primary=0.59457
+    seed 2 epoch 1: valid primary=0.59992
+    seed 2 epoch 2: valid primary=0.59805
+    seed 2 epoch 3: valid primary=0.59293
+    seed 2 epoch 4: valid primary=0.58552
+    seed 2 epoch 5: valid primary=0.57862
+[23:31:28] => Deep MLP (TensorFlow/Keras, emb=32, [256,128,64], 6 epochs) — cross-check: primary=0.60077 (std 0.00062) GAUC=0.6660 nDCG@5=0.5356  delta_vs_FM=-0.00067 (-0.3% of headroom)  [348s] — cross-checks run_deep_mlp.py's PyTorch result with a different framework, same architecture
+===== run_tf_mlp.py: OK [367s] =====

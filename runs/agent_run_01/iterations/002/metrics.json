@@ -1,0 +1,13 @@
+{
+  "iteration": 2,
+  "hypothesis": "Lower lr for BPR (0.0002 vs 0.001) to fix iteration 1's fast overfitting.",
+  "files": ["train.py"],
+  "score_before": 0.6014695167541504,
+  "score_after": 0.599183201789856,
+  "metrics": {
+    "valid": {"GAUC": 0.6637378334999084, "nDCG@5": 0.5346286296844482, "primary": 0.599183201789856, "users": 22377, "rows": 124909}
+  },
+  "kept": false,
+  "note": "Better than iteration 1 (0.5979->0.5992) and more stable, but still below pointwise baseline (0.6015). BPR direction likely has a real but smaller ceiling here than hoped.",
+  "error": null
+}

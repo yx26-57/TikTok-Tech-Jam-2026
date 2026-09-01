@@ -1,0 +1,109 @@
+--- a/model.py
++++ b/model.py
+@@ -3,6 +3,7 @@
+ FM is the official baseline model (copied verbatim from the starter kit).
+ FMDeepFM adds a non-linear deep MLP interaction head over concatenated embeddings.
+ FMXDeepFM adds explicit pairwise dot-product interaction features into the deep MLP head.
++FMDCN adds a DCN-v2 vector-level cross network running in parallel with the deep MLP head.
+ 
+ Contract: every class registered in MODEL_REGISTRY must implement
+     step(X, y) -> float loss           # one gradient step on a batch
+@@ -227,8 +228,98 @@
+         self.net.load_state_dict(state)
+ 
+ 
++class CrossNetworkV2(nn.Module):
++    def __init__(self, in_dim, num_layers=2):
++        super().__init__()
++        self.num_layers = num_layers
++        self.layers = nn.ModuleList([nn.Linear(in_dim, in_dim, bias=True) for _ in range(num_layers)])
++
++    def forward(self, x0):
++        xl = x0
++        for layer in self.layers:
++            xl = x0 * layer(xl) + xl
++        return xl
++
++
++class DCNv2Module(nn.Module):
++    def __init__(self, dim, num_fields=5, k=16, cross_layers=2, hidden_dims=(64, 32), dropout=0.1):
++        super().__init__()
++        self.num_fields = num_fields
++        self.k = k
++        self.w_0 = nn.Parameter(torch.zeros(1))
++        self.w = nn.Embedding(dim, 1)
++        self.v = nn.Embedding(dim, k)
++
++        nn.init.normal_(self.v.weight, std=0.01)
++        nn.init.zeros_(self.w.weight)
++
++        in_dim = num_fields * k
++        self.cross_net = CrossNetworkV2(in_dim, num_layers=cross_layers)
++
++        deep_layers = []
++        curr_dim = in_dim
++        for h in hidden_dims:
++            deep_layers.append(nn.Linear(curr_dim, h))
++            deep_layers.append(nn.ReLU())
++            if dropout > 0:
++                deep_layers.append(nn.Dropout(dropout))
++            curr_dim = h
++        self.deep_net = nn.Sequential(*deep_layers)
++
++        self.head = nn.Linear(in_dim + curr_dim, 1)
++
++    def forward(self, x):
++        linear_out = self.w_0 + self.w(x).squeeze(-1).sum(dim=1)
++        emb = self.v(x)  # (B, F, k)
++        x0 = emb.view(x.size(0), -1)
++
++        cross_out = self.cross_net(x0)
++        deep_out = self.deep_net(x0)
++
++        out = self.head(torch.cat([cross_out, deep_out], dim=-1)).squeeze(-1)
++        return linear_out + out
++
++
++class FMDCN:
++    def __init__(self, dim, k=16, lr=0.001, l2=1e-6, seed=0):
++        torch.manual_seed(seed)
++        np.random.seed(seed)
++        self.net = DCNv2Module(dim, num_fields=5, k=k)
++        self.optimizer = torch.optim.Adam(self.net.parameters(), lr=lr, weight_decay=l2)
++        self.criterion = nn.BCEWithLogitsLoss()
++
++    def step(self, X, y):
++        self.net.train()
++        X_t = torch.tensor(X, dtype=torch.long)
++        y_t = torch.tensor(y, dtype=torch.float32)
++
++        self.optimizer.zero_grad()
++        logits = self.net(X_t)
++        loss = self.criterion(logits, y_t)
++        loss.backward()
++        self.optimizer.step()
++        return loss.item()
++
++    def predict(self, X, bs=200_000):
++        self.net.eval()
++        preds = []
++        with torch.no_grad():
++            for i in range(0, len(X), bs):
++                X_t = torch.tensor(X[i:i + bs], dtype=torch.long)
++                logits = self.net(X_t)
++                preds.append(logits.cpu().numpy())
++        return np.concatenate(preds)
++
++    def state(self):
++        return {k: v.cpu().clone() for k, v in self.net.state_dict().items()}
++
++    def load_state(self, state):
++        self.net.load_state_dict(state)
++
++
+ MODEL_REGISTRY = {
+     "fm": FM,
+     "fm_deep": FMDeepFM,
+     "fm_xdeep": FMXDeepFM,
++    "fm_dcn": FMDCN,
+ }

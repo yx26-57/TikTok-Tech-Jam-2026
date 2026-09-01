@@ -1,0 +1,24 @@
+{"t": 1788181510.56, "node": "memory", "iteration": 1, "records": 1, "best_score": "0.60419", "budget_left": 12}
+{"t": 1788181559.254, "node": "planner", "direction": "Implement DLRM (`fm_dlrm`) in `pipeline/model.py` by computing explicit upper-triangle pairwise dot products among the 5", "considered": 3, "selected": "A \u2014 DLRM beat AutoInt because explicit second-order cross-fe", "expected": "MEDIUM", "decision": "CONTINUE"}
+{"t": 1788181559.254, "node": "planner.candidate", "label": "A", "gain": "M", "conf": "H", "cost": "~18s", "novelty": "M", "idea": "DLRM (`fm_dlrm`): explicit second-order pairwise dot products concatenated with embeddings"}
+{"t": 1788181559.254, "node": "planner.candidate", "label": "B", "gain": "M", "conf": "M", "cost": "~25s", "novelty": "H", "idea": "AutoInt (`fm_autoint`): multi-head self-attention over field embeddings to learn dynamic p"}
+{"t": 1788181559.254, "node": "planner.candidate", "label": "C", "gain": "L", "conf": "M", "cost": "~15s", "novelty": "L", "idea": "Hyperparameter Tuning of DeepFM: test `hidden=64` or `128` and `k=32` on the baseline `fm_"}
+{"t": 1788181559.321, "node": "researcher", "retrieved": ["arch-fm_dlrm", "measured-ranking-losses", "measured-ceiling"]}
+{"t": 1788181662.902, "node": "proposal", "file": "model.py", "model": "fm_dlrm", "loss": "pointwise"}
+{"t": 1788181662.916, "node": "validator", "verdict": "valid"}
+{"t": 1788182320.012, "node": "ml", "result": "ok", "primary": "0.60373", "secs": "657"}
+{"t": 1788182320.015, "node": "evaluator", "primary": "0.60373", "before": "0.60419", "delta": "-0.00046", "improved": false, "GAUC": "0.6700", "nDCG5": "0.5370"}
+{"t": 1788182324.508, "node": "reflector", "verdict": "NO_EFFECT"}
+{"t": 1788182324.51, "node": "recovery", "reason": "did not beat best-so-far by >0.001"}
+{"t": 1788182324.516, "node": "convergence", "converged": false, "reason": "continue", "best": "0.60419"}
+{"t": 1788182324.517, "node": "memory", "iteration": 2, "records": 2, "best_score": "0.60419", "budget_left": 9}
+{"t": 1788182335.333, "node": "planner", "direction": "", "considered": 0, "selected": "", "expected": null, "decision": "CONTINUE"}
+{"t": 1788182335.334, "node": "researcher", "retrieved": ["measured-deepfm", "measured-dcn-variants", "measured-ranking-losses"]}
+{"t": 1788182532.648, "node": "proposal", "file": "model.py", "model": "fm_deep", "loss": "pointwise"}
+{"t": 1788182532.657, "node": "validator", "verdict": "valid"}
+{"t": 1788182722.547, "node": "ml", "result": "ok", "primary": "0.60022", "secs": "190"}
+{"t": 1788182722.548, "node": "evaluator", "primary": "0.60022", "before": "0.60419", "delta": "-0.00397", "improved": false, "GAUC": "0.6653", "nDCG5": "0.5357"}
+{"t": 1788182792.066, "node": "reflector", "verdict": "REGRESSED"}
+{"t": 1788182792.068, "node": "recovery", "reason": "did not beat best-so-far by >0.001"}
+{"t": 1788182792.073, "node": "convergence", "converged": false, "reason": "continue", "best": "0.60419"}
+{"t": 1788182792.074, "node": "memory", "iteration": 3, "records": 3, "best_score": "0.60419", "budget_left": 6}

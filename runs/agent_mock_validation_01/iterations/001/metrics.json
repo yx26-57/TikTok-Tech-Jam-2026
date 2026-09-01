@@ -1,0 +1,28 @@
+{
+  "iteration": 1,
+  "hypothesis": "[MOCK-REPLAY] Building directly on prior result #6 (where adding a nonlinear DeepFM MLP head yielded +0.0028 over baseline), we extend the DNN head by feeding it both the raw concatenated field embeddings AND the 2nd-order vector interaction pool P = 0.5*((sum e_i)^2 - sum e_i^2). Giving the Deep component explicit higher-order cross signals alongside low-level embeddings lets the MLP capture non-linear combinations of feature interactions without having to re-learn 2nd-order cross dynamics from raw embeddings alone. [This is a verbatim replay of a real Gemini response generated earlier today (runs/agent_autonomous_01_attempt1_parserbug/iterations/001/), scripted here to validate the orchestrator's parse->apply->train->multi-seed-evaluate->accept/reject->log mechanism end-to-end without spending additional LLM API quota.]",
+  "file": "model.py",
+  "model": "fm_deep",
+  "loss": "pointwise",
+  "score_before": 0.6014402310053507,
+  "score_after": 0.6032194892565409,
+  "score_after_std": 0.00016836454632233823,
+  "metrics": {
+    "primary": 0.6032194892565409,
+    "primary_std": 0.00016836454632233823,
+    "per_seed": {
+      "0": 0.6033164858818054,
+      "1": 0.6030250787734985,
+      "2": 0.6033169031143188
+    },
+    "valid": {
+      "GAUC": 0.669779360294342,
+      "nDCG@5": 0.5368536114692688,
+      "primary": 0.6033164858818054,
+      "users": 22377,
+      "rows": 124909
+    }
+  },
+  "kept": true,
+  "error": null
+}

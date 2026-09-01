@@ -1,0 +1,13 @@
+{
+  "agent": "langgraph",
+  "iterations": 1,
+  "wallclock_seconds": 329.3953878879547,
+  "llm_requests": 3,
+  "tokens_input": 0,
+  "tokens_output": 0,
+  "tokens_total": 0,
+  "manual_interventions": 0,
+  "stop_reason": "max_iterations_reached",
+  "best_iteration": 0,
+  "best_valid_primary_score": 0.6041872898737589
+}

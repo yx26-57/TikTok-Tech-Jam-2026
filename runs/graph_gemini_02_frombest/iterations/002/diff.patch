@@ -1,0 +1,185 @@
+--- a/model.py
++++ b/model.py
+@@ -56,19 +56,6 @@
+         return float(-np.mean(y * np.log(sigmoid(z) + 1e-9) + (1 - y) * np.log(1 - sigmoid(z) + 1e-9)))
+ 
+     def step_bpr(self, Xpos, Xneg):
+-        """One pairwise (BPR) gradient step: for each row i, Xpos[i] and
+-        Xneg[i] are a positive and a negative impression sampled from the
+-        SAME user, and the loss is -log(sigmoid(score(pos) - score(neg))).
+-        This directly targets within-user ranking, which is what GAUC and
+-        nDCG@5 actually measure — unlike step()'s pointwise logloss, which
+-        only targets calibrated per-row probability.
+-
+-        Derivation: let s = sigmoid(z_pos - z_neg), loss = -log(s).
+-        d(loss)/d(z_pos) = s - 1, d(loss)/d(z_neg) = 1 - s (equal and
+-        opposite, so the bias term b cancels exactly in the pairwise
+-        difference and gets no gradient here — expected, not a bug).
+-        Everything else reuses the same per-row gradient shape as step().
+-        """
+         B = len(Xpos)
+         zp, Ep, Sp = self.logits(Xpos)
+         zn, En, Sn = self.logits(Xneg)
+@@ -94,22 +81,6 @@
+         self.b -= self.lr * bias_grad
+ 
+     def step_listwise(self, X, y, group_id, n_groups):
+-        """One listwise (softmax cross-entropy, ListNet-style) gradient step.
+-        Rows are grouped by user (group_id in [0, n_groups)); every group here
+-        is guaranteed >=1 positive (caller filters, since a group with none
+-        has no target to normalize against). Target per row: t_i = y_i /
+-        n_pos_g (uniform over that group's positives, 0 for negatives) —
+-        this is a soft multi-label distribution over "which item in this
+-        user's batch-sample is the relevant one", which is what nDCG/GAUC
+-        actually reward getting right, unlike step()'s per-row pointwise
+-        logloss which never looks at other rows in the same user.
+-
+-        Standard softmax-CE gradient: d(loss)/d(z_i) = softmax_i - t_i.
+-        Scaled by 1/n_groups (not 1/n_rows) so a user with many sampled
+-        rows doesn't dominate the batch gradient more than a user with few
+-        — every user's ranking mistake counts equally, same spirit as
+-        GAUC/nDCG's per-user (not per-row) evaluation.
+-        """
+         z, E, S = self.logits(X)
+         gmax = np.full(n_groups, -np.inf, dtype=np.float32)
+         np.maximum.at(gmax, group_id, z)
+@@ -139,27 +110,7 @@
+ 
+ 
+ class FMDeepFM(FM):
+-    """FM + a small nonlinear interaction head (organizer's #5-ranked
+-    direction, DeepFM-style), scoped down to what's tractable to hand-roll
+-    and gradient-check in numpy. Deliberately tried AFTER multitask/
+-    attention (iterations 3,6,7) turned out to be noise-level (iteration
+-    8): the organizer's own capacity sweep (embedding dim k=8/16/32, all
+-    ~flat) already ruled out MORE of the SAME (bilinear FM) capacity, but
+-    never tested a genuinely nonlinear combination of the field
+-    embeddings — that's a qualitatively different lever, not just a bigger
+-    version of the one already ruled out, so it's still worth a real test
+-    despite the organizer's low prioritization of "#5 model change" (which
+-    was reasoning about that capacity result, not about nonlinearity).
+-
+-    concat = V[X].reshape(B, n_fields*k) (the same 5 field embeddings FM's
+-    bilinear term already uses, just concatenated instead of pairwise-
+-    interacted) -> Dense(hidden, relu) -> Dense(1) -> z_dnn, added on top
+-    of the base FM logits: z_total = z_fm + z_dnn. Both step() and
+-    predict() overridden (same reason as FMAttn: the forward pass changed,
+-    so the inherited gradient/predict would silently mismatch otherwise).
+-    DNN weights get their own Adam moments/step counter (t_dnn), same
+-    pattern as FMMultiTask's aux head.
+-    """
++    """FM + DeepFM interaction head with Swish activation and LayerNorm."""
+ 
+     def __init__(self, dim, k=16, lr=0.001, l2=1e-6, seed=0, n_fields=5, hidden=32):
+         super().__init__(dim, k=k, lr=lr, l2=l2, seed=seed)
+@@ -168,10 +119,18 @@
+         in_dim = n_fields * k
+         self.W1 = (rng2.standard_normal((in_dim, hidden)) * np.sqrt(2.0 / in_dim)).astype(np.float32)
+         self.b1 = np.zeros(hidden, dtype=np.float32)
++        
++        # LayerNorm parameters
++        self.gamma = np.ones(hidden, dtype=np.float32)
++        self.beta = np.zeros(hidden, dtype=np.float32)
++        
+         self.W2 = (rng2.standard_normal((hidden, 1)) * np.sqrt(2.0 / hidden)).astype(np.float32)
+         self.b2 = np.float32(0.0)
++
+         self.mW1 = np.zeros_like(self.W1); self.vW1 = np.zeros_like(self.W1)
+         self.mb1 = np.zeros_like(self.b1); self.vb1 = np.zeros_like(self.b1)
++        self.mgamma = np.zeros_like(self.gamma); self.vgamma = np.zeros_like(self.gamma)
++        self.mbeta = np.zeros_like(self.beta); self.vbeta = np.zeros_like(self.beta)
+         self.mW2 = np.zeros_like(self.W2); self.vW2 = np.zeros_like(self.W2)
+         self.mb2 = np.float32(0.0); self.vb2 = np.float32(0.0)
+         self.t_dnn = 0
+@@ -179,31 +138,55 @@
+     def _dnn_forward(self, E):
+         B = E.shape[0]
+         concat = E.reshape(B, -1)
+-        pre1 = concat @ self.W1 + self.b1
+-        Z1 = np.maximum(pre1, 0.0)
++        pre1 = concat @ self.W1 + self.b1                      # (B, H)
++        
++        # Layer Norm
++        mean = pre1.mean(axis=-1, keepdims=True)
++        var = pre1.var(axis=-1, keepdims=True)
++        std_inv = 1.0 / np.sqrt(var + 1e-5)
++        x_norm = (pre1 - mean) * std_inv                       # (B, H)
++        ln_out = self.gamma * x_norm + self.beta               # (B, H)
++        
++        # Swish activation: x * sigmoid(x)
++        sig = sigmoid(ln_out)
++        Z1 = ln_out * sig                                      # (B, H)
++        
+         z_dnn = (Z1 @ self.W2).ravel() + self.b2
+-        return z_dnn, concat, pre1, Z1
++        return z_dnn, concat, pre1, mean, var, std_inv, x_norm, ln_out, sig, Z1
+ 
+     def step(self, X, y):
+         B = len(y)
+         z_fm, E, S = self.logits(X)
+-        z_dnn, concat, pre1, Z1 = self._dnn_forward(E)
++        z_dnn, concat, pre1, mean, var, std_inv, x_norm, ln_out, sig, Z1 = self._dnn_forward(E)
+         z = z_fm + z_dnn
+         g = ((sigmoid(z) - y) / B).astype(np.float32)
+ 
+         gV = np.zeros_like(self.V); gW = np.zeros_like(self.W)
+         np.add.at(gW, X, g[:, None])
+-        np.add.at(gV, X, g[:, None, None] * (S[:, None, :] - E))   # base FM part
+-
++        np.add.at(gV, X, g[:, None, None] * (S[:, None, :] - E))
++
++        # Backward through output layer
+         gW2 = (Z1.T @ g[:, None]).astype(np.float32)
+         gb2 = np.float32(g.sum())
+-        dZ1 = g[:, None] * self.W2.reshape(1, -1)
+-        dpre1 = (dZ1 * (pre1 > 0)).astype(np.float32)
++        dZ1 = g[:, None] * self.W2.reshape(1, -1)              # (B, H)
++
++        # Backward through Swish: dZ1 * (sig + ln_out * sig * (1 - sig))
++        dln_out = dZ1 * (sig + ln_out * sig * (1.0 - sig))
++
++        # Backward through LayerNorm
++        ggamma = (dln_out * x_norm).sum(axis=0).astype(np.float32)
++        gbeta = dln_out.sum(axis=0).astype(np.float32)
++        
++        dx_norm = dln_out * self.gamma
++        H = self.hidden
++        dpre1 = std_inv * (dx_norm - dx_norm.mean(axis=-1, keepdims=True) - x_norm * (dx_norm * x_norm).mean(axis=-1, keepdims=True))
++
++        # Backward through linear layer 1
+         gW1 = (concat.T @ dpre1).astype(np.float32)
+         gb1 = dpre1.sum(0).astype(np.float32)
+         dconcat = dpre1 @ self.W1.T
+         dE = dconcat.reshape(B, self.n_fields, self.V.shape[1]).astype(np.float32)
+-        np.add.at(gV, X, dE)                                        # DNN's contribution, same V positions
++        np.add.at(gV, X, dE)
+ 
+         self._adam_update(gV, gW, bias_grad=g.sum())
+ 
+@@ -213,10 +196,12 @@
+         b1c, b2c, eps = 0.9, 0.999, 1e-8
+         bc1 = 1 - b1c ** self.t_dnn; bc2 = 1 - b2c ** self.t_dnn
+         for P, G, M, Vv in ((self.W1, gW1, self.mW1, self.vW1), (self.b1, gb1, self.mb1, self.vb1),
++                            (self.gamma, ggamma, self.mgamma, self.vgamma), (self.beta, gbeta, self.mbeta, self.vbeta),
+                             (self.W2, gW2, self.mW2, self.vW2)):
+             M *= b1c; M += (1 - b1c) * G
+             Vv *= b2c; Vv += (1 - b2c) * (G * G)
+             P -= self.lr * (M / bc1) / (np.sqrt(Vv / bc2) + eps)
++            
+         self.mb2 = b1c * self.mb2 + (1 - b1c) * gb2
+         self.vb2 = b2c * self.vb2 + (1 - b2c) * (gb2 * gb2)
+         self.b2 -= self.lr * (self.mb2 / bc1) / (np.sqrt(self.vb2 / bc2) + eps)
+@@ -234,10 +219,11 @@
+ 
+     def state(self):
+         return (self.V.copy(), self.W.copy(), np.float32(self.b),
+-                self.W1.copy(), self.b1.copy(), self.W2.copy(), np.float32(self.b2))
++                self.W1.copy(), self.b1.copy(), self.gamma.copy(), self.beta.copy(),
++                self.W2.copy(), np.float32(self.b2))
+ 
+     def load_state(self, state):
+-        self.V, self.W, self.b, self.W1, self.b1, self.W2, self.b2 = state
++        self.V, self.W, self.b, self.W1, self.b1, self.gamma, self.beta, self.W2, self.b2 = state
+ 
+ 
+ MODEL_REGISTRY = {"fm": FM, "fm_deep": FMDeepFM}

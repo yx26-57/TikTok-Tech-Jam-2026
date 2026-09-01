@@ -1,0 +1,47 @@
+Iteration 0: reproducing official baseline across 3 seeds...
+  baseline valid primary (mean of 3 seeds) = 0.60144 (std 0.00034, GAUC 0.6671, nDCG@5 0.5358)
+  [memory] iteration=1 records=1 best_score=0.60144 budget_left=9
+Direct use of automatic function calling (AFC) in Models.generate_content is not recommended. Instead, we recommend to use AFC in Chat.send_message. Similarly, direct use of AFC in Models.generate_content_stream is not recommended. Instead, we recommend to use AFC in Chat.send_message_stream.
+  [planner] direction=Implement and evaluate Meta's DLRM architecture (`fm_dlrm`).
+  [researcher] retrieved=['arch-fm_dlrm', 'measured-ranking-losses', 'arch-fm_xdeepfm']
+  [proposal] file=model.py model=fm_dlrm loss=pointwise
+  [validator] verdict=valid
+  [ml] result=ok primary=0.60408
+  [evaluator] primary=0.60408 before=0.60144 delta=+0.00264 improved=True GAUC=0.6709 nDCG5=0.5373
+  [reflector] verdict=IMPROVED
+  [checkpoint] promoted=model.py new_best=0.60408
+  [convergence] converged=False reason=continue best=0.60408
+  [memory] iteration=2 records=2 best_score=0.60408 budget_left=6
+  [planner] direction=Implement the AutoInt architecture (`fm_autoint`) using multi-head self-attention across field embeddings to d
+  [researcher] retrieved=['arch-fm_autoint', 'arch-fm_afm', 'measured-deepfm']
+  [proposal] file=model.py model=fm_autoint loss=pointwise
+  [validator] verdict=valid
+  [ml] result=smoke test failed
+  [reflector] verdict=FAILED_TO_RUN
+  [recovery] reason=training failed:
+loading /home/claude/mle-agent/starter_kit/KuaiRand-Pure/data ...
+  (loaded cached encoded da
+  [convergence] converged=False reason=continue best=0.60408
+  [memory] iteration=3 records=3 best_score=0.60408 budget_left=3
+  [planner] direction=Implement the `FiBiNET` architecture (`fm_fibinet`) with SENET feature field reweighting and bilinear pairwise
+  [researcher] retrieved=['arch-fm_fibinet', 'arch-fm_autoint', 'technique-field-aware']
+  [proposal] file=model.py model=fm_fibinet loss=pointwise
+  [validator] verdict=valid
+  [ml] result=ok primary=0.60416
+  [evaluator] primary=0.60416 before=0.60408 delta=+0.00008 improved=False GAUC=0.6709 nDCG5=0.5376
+  [reflector] verdict=NO_EFFECT
+  [recovery] reason=did not beat best-so-far by >0.001
+  [convergence] converged=True reason=max_iterations_reached best=0.60408
+{
+  "agent": "langgraph",
+  "iterations": 3,
+  "wallclock_seconds": 1162.058565378189,
+  "llm_requests": 9,
+  "tokens_input": 67248,
+  "tokens_output": 24218,
+  "tokens_total": 91466,
+  "manual_interventions": 0,
+  "stop_reason": "max_iterations_reached",
+  "best_iteration": 2,
+  "best_valid_primary_score": 0.6041633685429891
+}

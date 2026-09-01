@@ -1,0 +1,161 @@
+--- runs/agent_run_01/iterations/003/pipeline_snapshot/model.py	2026-08-28 13:45:11.792076699 +0000
++++ pipeline/model.py	2026-08-28 14:34:09.613930167 +0000
+@@ -89,6 +89,41 @@
+             P -= self.lr * (M / (1 - b1 ** self.t)) / (np.sqrt(Vv / (1 - b2 ** self.t)) + eps)
+         self.b -= self.lr * bias_grad
+ 
++    def step_listwise(self, X, y, group_id, n_groups):
++        """One listwise (softmax cross-entropy, ListNet-style) gradient step.
++        Rows are grouped by user (group_id in [0, n_groups)); every group here
++        is guaranteed >=1 positive (caller filters, since a group with none
++        has no target to normalize against). Target per row: t_i = y_i /
++        n_pos_g (uniform over that group's positives, 0 for negatives) —
++        this is a soft multi-label distribution over "which item in this
++        user's batch-sample is the relevant one", which is what nDCG/GAUC
++        actually reward getting right, unlike step()'s per-row pointwise
++        logloss which never looks at other rows in the same user.
++
++        Standard softmax-CE gradient: d(loss)/d(z_i) = softmax_i - t_i.
++        Scaled by 1/n_groups (not 1/n_rows) so a user with many sampled
++        rows doesn't dominate the batch gradient more than a user with few
++        — every user's ranking mistake counts equally, same spirit as
++        GAUC/nDCG's per-user (not per-row) evaluation.
++        """
++        z, E, S = self.logits(X)
++        gmax = np.full(n_groups, -np.inf, dtype=np.float32)
++        np.maximum.at(gmax, group_id, z)
++        expz = np.exp((z - gmax[group_id]).astype(np.float32))
++        denom = np.zeros(n_groups, dtype=np.float32)
++        np.add.at(denom, group_id, expz)
++        softmax = expz / (denom[group_id] + 1e-9)
++        npos = np.zeros(n_groups, dtype=np.float32)
++        np.add.at(npos, group_id, y)
++        target = y / (npos[group_id] + 1e-9)
++        coef = ((softmax - target) / n_groups).astype(np.float32)
++        gV = np.zeros_like(self.V); gW = np.zeros_like(self.W)
++        np.add.at(gW, X, coef[:, None])
++        np.add.at(gV, X, coef[:, None, None] * (S[:, None, :] - E))
++        self._adam_update(gV, gW, bias_grad=coef.sum())
++        ce = -np.sum(target * np.log(softmax + 1e-9)) / n_groups
++        return float(ce)
++
+     def predict(self, X, bs=200_000):
+         return np.concatenate([self.logits(X[i:i + bs])[0] for i in range(0, len(X), bs)])
+ 
+--- runs/agent_run_01/iterations/003/pipeline_snapshot/train.py	2026-08-28 13:45:11.792107238 +0000
++++ pipeline/train.py	2026-08-28 14:34:30.337929693 +0000
+@@ -139,6 +139,91 @@
+     return m, evaluate(uva, yva, m.predict(Xva)), dim
+ 
+ 
++def build_listwise_groups(users, y):
++    """Groups train row-indices by user, keeping only users with >=2 rows
++    AND >=1 positive (a group with 0 positives has no target distribution
++    to normalize against, and a lone 1-row group contributes exactly 0
++    gradient in step_listwise anyway — both filtered here purely to skip
++    wasted compute, not for correctness).
++
++    Returns a dict of per-user row-index arrays plus an ordered list of
++    eligible user keys, consumed by sample_listwise_batch().
++    """
++    by_user = collections.defaultdict(list)
++    for i, u in enumerate(users):
++        by_user[u].append(i)
++    npos = collections.Counter()
++    for i, lab in enumerate(y):
++        if lab > 0.5:
++            npos[users[i]] += 1
++    eligible = [u for u, rows in by_user.items() if len(rows) >= 2 and npos[u] >= 1]
++    row_lists = [np.array(by_user[u], dtype=np.int64) for u in eligible]
++    return {"n_eligible": len(eligible), "row_lists": row_lists}
++
++
++def sample_listwise_batch(idx, rng, user_order, max_rows_per_user):
++    """user_order: array of local eligible-user indices (one chunk of an
++    epoch's shuffled permutation). For each, take up to max_rows_per_user
++    of that user's train rows (all of them if fewer). Returns flat row
++    indices into Xtr/ytr plus a parallel local group_id array."""
++    rows_per_group, flat_rows = [], []
++    for g, u in enumerate(user_order):
++        rows_u = idx["row_lists"][u]
++        if len(rows_u) > max_rows_per_user:
++            rows_u = rng.choice(rows_u, size=max_rows_per_user, replace=False)
++        flat_rows.append(rows_u)
++        rows_per_group.append(len(rows_u))
++    flat_rows = np.concatenate(flat_rows)
++    group_id = np.repeat(np.arange(len(user_order)), rows_per_group)
++    return flat_rows, group_id, len(user_order)
++
++
++def train_listwise(splits, model_name="fm", epochs=40, users_per_batch=256,
++                    max_rows_per_user=30, patience=4, seed=0, model_kwargs=None,
++                    verbose=True):
++    """Same early-stopping/checkpointing shape as train()/train_bpr(), but
++    each step is a per-user listwise softmax-CE update (see
++    model.step_listwise) instead of i.i.d. pointwise rows or random
++    cross-user pairs. One epoch = one pass over all eligible users
++    (users_per_batch at a time), analogous to train()'s one pass over all
++    rows."""
++    model_kwargs = model_kwargs or {}
++    enc, dim = encode(splits)
++    Xtr, ytr, utr = enc['train']
++    Xva, yva, uva = enc['valid']
++    lw_idx = build_listwise_groups(utr, ytr)
++    if verbose:
++        print(f"  listwise-eligible users: {lw_idx['n_eligible']} (of {len(set(utr))} train users)",
++              file=sys.stderr)
++    m = MODEL_REGISTRY[model_name](dim, seed=seed, **model_kwargs)
++    rng = np.random.default_rng(seed)
++    n_elig = lw_idx["n_eligible"]
++    best, best_state, bad = -1.0, None, 0
++    for ep in range(1, epochs + 1):
++        user_perm = rng.permutation(n_elig); t0 = time.time()
++        losses = []
++        for i in range(0, n_elig, users_per_batch):
++            chunk = user_perm[i:i + users_per_batch]
++            flat_rows, group_id, n_groups = sample_listwise_batch(lw_idx, rng, chunk, max_rows_per_user)
++            losses.append(m.step_listwise(Xtr[flat_rows], ytr[flat_rows], group_id, n_groups))
++        va = evaluate(uva, yva, m.predict(Xva))
++        if verbose:
++            print(f"  epoch {ep:2d} | listwise loss {np.mean(losses):.4f} | valid GAUC {va['GAUC']:.4f} "
++                  f"nDCG@5 {va['nDCG@5']:.4f} primary {va['primary']:.4f} | {time.time()-t0:.1f}s",
++                  file=sys.stderr)
++        if va['primary'] > best + 1e-5:
++            best, bad = va['primary'], 0
++            best_state = m.state()
++        else:
++            bad += 1
++            if bad >= patience:
++                if verbose:
++                    print(f"  early stop at epoch {ep}", file=sys.stderr)
++                break
++    m.load_state(best_state)
++    return m, evaluate(uva, yva, m.predict(Xva)), dim
++
++
+ def train_multitask(splits, model_name="fm_mtl", epochs=40, bs=8192, patience=4, seed=0,
+                      model_kwargs=None, verbose=True):
+     """Same early-stopping/checkpointing shape as train(), but each step
+@@ -181,9 +266,10 @@
+     ap = argparse.ArgumentParser()
+     ap.add_argument('--data_dir', default='./KuaiRand-Pure/data')
+     ap.add_argument('--model', default='fm')
+-    ap.add_argument('--loss', default='pointwise', choices=['pointwise', 'bpr', 'multitask'],
++    ap.add_argument('--loss', default='pointwise', choices=['pointwise', 'bpr', 'multitask', 'listwise'],
+                      help='pointwise logloss (official baseline), pairwise BPR ranking loss, '
+-                          'or multi-task (long_view + is_click, shared embeddings)')
++                          'multi-task (long_view + is_click, shared embeddings), or listwise '
++                          '(per-user softmax cross-entropy)')
+     ap.add_argument('--epochs', type=int, default=40)
+     ap.add_argument('--seed', type=int, default=0)
+     ap.add_argument('--lr', type=float, default=None, help='overrides FM default (0.001) if set')
+@@ -211,7 +297,8 @@
+     if a.loss == 'multitask' and model_name == 'fm':
+         model_name = 'fm_mtl'  # 'fm' has no step_multitask; auto-switch unless user overrode --model
+ 
+-    train_fn = {'bpr': train_bpr, 'multitask': train_multitask}.get(a.loss, train)
++    train_fn = {'bpr': train_bpr, 'multitask': train_multitask,
++                'listwise': train_listwise}.get(a.loss, train)
+     m, valid_metrics, dim = train_fn(splits, model_name=model_name, epochs=a.epochs, seed=a.seed,
+                                       model_kwargs=model_kwargs)
+ 

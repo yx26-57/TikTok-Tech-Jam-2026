@@ -1,0 +1,28 @@
+{
+  "iteration": 2,
+  "hypothesis": "Standard DeepFM uses an unconstrained MLP to capture interactions, while FMXDeepFM collapsed pairwise vectors into scalar dot products. Replacing the scalar cross terms with DCN-v2 (Deep & Cross Network v2) explicit vector-level cross layers ($x_{l+1} = x_0 \\odot (W_l x_l + b_l) + x_l$) retains vector interactions across fields without spatial reduction, providing structured, bounded-degree cross representations alongside the deep MLP to improve ranking accuracy.",
+  "file": "model.py",
+  "model": "fm_dcn",
+  "loss": "pointwise",
+  "score_before": 0.6030810872713724,
+  "score_after": 0.6042236089706421,
+  "score_after_std": 0.00043944607599572894,
+  "metrics": {
+    "primary": 0.6042236089706421,
+    "primary_std": 0.00043944607599572894,
+    "per_seed": {
+      "0": 0.6038477420806885,
+      "1": 0.6047067642211914,
+      "2": 0.6041163206100464
+    },
+    "valid": {
+      "GAUC": 0.6703953146934509,
+      "nDCG@5": 0.5373001098632812,
+      "primary": 0.6038477420806885,
+      "users": 22377,
+      "rows": 124909
+    }
+  },
+  "kept": true,
+  "error": null
+}

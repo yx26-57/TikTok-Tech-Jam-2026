@@ -1,0 +1,28 @@
+Iteration 0: reproducing official baseline across 3 seeds...
+  baseline valid primary (mean of 3 seeds) = 0.60419 (std 0.00031, GAUC 0.6707, nDCG@5 0.5375)
+  [memory] iteration=1 records=1 best_score=0.60419 budget_left=3
+  [planner] direction=Add AutoInt-style multi-head self-attention over the field embeddings. considered=3 selected=A - B re-treads a measured-flat sweep and C is a measured ne expected=HIGH decision=CONTINUE
+  [planner.candidate] label=A gain=HIGH conf=MEDIUM cost=320s novelty=HIGH idea=Add an AutoInt self-attention interaction block
+  [planner.candidate] label=B gain=LOW conf=HIGH cost=300s novelty=LOW idea=Sweep the DeepFM head's hidden size again
+  [planner.candidate] label=C gain=LOW conf=HIGH cost=400s novelty=MEDIUM idea=Swap in LightGBM via a new training loop
+  [researcher] retrieved=['arch-fm_autoint', 'technique-field-aware', 'arch-fm_afm']
+  [proposal] file=data.py model=fm_deep loss=pointwise
+  [validator] verdict=valid
+  [ml] result=ok primary=0.60419 secs=199
+  [evaluator] primary=0.60419 before=0.60419 delta=+0.00000 improved=False GAUC=0.6707 nDCG5=0.5375
+  [reflector] verdict=NO_EFFECT
+  [recovery] reason=did not beat best-so-far by >0.001
+  [convergence] converged=True reason=max_iterations_reached best=0.60419
+{
+  "agent": "langgraph",
+  "iterations": 1,
+  "wallclock_seconds": 329.3953878879547,
+  "llm_requests": 3,
+  "tokens_input": 0,
+  "tokens_output": 0,
+  "tokens_total": 0,
+  "manual_interventions": 0,
+  "stop_reason": "max_iterations_reached",
+  "best_iteration": 0,
+  "best_valid_primary_score": 0.6041872898737589
+}

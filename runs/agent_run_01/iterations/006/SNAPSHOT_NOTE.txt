@@ -1,0 +1,1 @@
+note: diff.patch covers both iteration 006 (attn) and 007 (attn_multitask) code changes together, since iteration 006's pipeline_snapshot copy step was accidentally skipped -- honest bookkeeping gap, not a data-integrity issue (both iterations' hypothesis.md/metrics.json are separately correct).

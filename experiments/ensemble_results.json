@@ -1,0 +1,13 @@
+{
+  "singles": {
+    "baseline": 0.6041872898737589,
+    "videometa": 0.604421337445577,
+    "session": 0.604250947634379
+  },
+  "ensembles": {
+    "seed-ensemble (baseline only)": 0.6044106483459473,
+    "rank-avg (all variants x seeds)": 0.6050978899002075,
+    "score-avg (all variants x seeds)": 0.6045165657997131,
+    "rank-avg (baseline + videometa)": 0.6048263907432556
+  }
+}

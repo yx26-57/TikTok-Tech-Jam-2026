@@ -1,0 +1,41 @@
+Iteration 0: reproducing official baseline across 3 seeds...
+  baseline valid primary (mean of 3 seeds) = 0.60144 (std 0.00034, GAUC 0.6671, nDCG@5 0.5358)
+  [memory] iteration=1 records=1 best_score=0.60144 budget_left=9
+  [planner] direction=Add a DeepFM-style nonlinear MLP interaction head on top of FM's logits.
+  [researcher] retrieved=['measured-deepfm', 'measured-aux-tasks', 'measured-plain-mlp']
+  [proposal] file=model.py model=fm_deep loss=pointwise
+  [validator] verdict=valid
+  [ml] result=ok primary=0.60394
+  [evaluator] primary=0.60394 before=0.60144 delta=+0.00250 improved=True GAUC=0.6705 nDCG5=0.5376
+  [reflector] verdict=IMPROVED
+  [checkpoint] promoted=model.py new_best=0.60394
+  [convergence] converged=False reason=continue best=0.60394
+  [memory] iteration=2 records=2 best_score=0.60394 budget_left=6
+  [planner] direction=Try a cross network over the embeddings.
+  [researcher] retrieved=['measured-dcn-variants', 'technique-xdeepfm', 'measured-capacity-and-features']
+  [proposal] file=model.py model=fm_cross loss=pointwise
+  [recovery] reason=MODEL key 'fm_cross' never appears in the model.py source — it must be registered in MODEL_REGISTRY
+  [convergence] converged=False reason=continue best=0.60394
+  [memory] iteration=3 records=3 best_score=0.60394 budget_left=4
+  [planner] direction=Re-run the plain FM baseline as a no-op control.
+  [researcher] retrieved=['measured-ceiling', 'measured-aux-tasks', 'measured-ranking-losses']
+  [proposal] file=data.py model=fm loss=pointwise
+  [validator] verdict=valid
+  [ml] result=ok primary=0.60144
+  [evaluator] primary=0.60144 before=0.60394 delta=-0.00250 improved=False GAUC=0.6671 nDCG5=0.5358
+  [reflector] verdict=NO_EFFECT
+  [recovery] reason=did not beat best-so-far by >0.001
+  [convergence] converged=True reason=llm_budget_exhausted (8/9 requests used) best=0.60394
+{
+  "agent": "langgraph",
+  "iterations": 3,
+  "wallclock_seconds": 289.67905592918396,
+  "llm_requests": 8,
+  "tokens_input": 0,
+  "tokens_output": 0,
+  "tokens_total": 0,
+  "manual_interventions": 0,
+  "stop_reason": "llm_budget_exhausted (8/9 requests used)",
+  "best_iteration": 1,
+  "best_valid_primary_score": 0.6039401491483053
+}

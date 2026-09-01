@@ -1,0 +1,28 @@
+{
+  "iteration": 1,
+  "hypothesis": "Based on prior result #6 where adding a non-linear interaction network (DeepFM) yielded a strong jump (+0.0028) while linear/loss-based approaches plateaued, we hypothesize that explicitly computing FM's pairwise dot-product cross features and passing them into the deep MLP (in addition to raw field embeddings, matching true xDeepFM / explicit cross-net architectures) will provide richer non-linear cross signals and improve ranking performance over standard DeepFM.",
+  "file": "model.py",
+  "model": "fm_xdeep",
+  "loss": "pointwise",
+  "score_before": 0.6014402310053507,
+  "score_after": 0.6030810872713724,
+  "score_after_std": 0.0004134563920994496,
+  "metrics": {
+    "primary": 0.6030810872713724,
+    "primary_std": 0.0004134563920994496,
+    "per_seed": {
+      "0": 0.6034988164901733,
+      "1": 0.6030724048614502,
+      "2": 0.6026720404624939
+    },
+    "valid": {
+      "GAUC": 0.6697974801063538,
+      "nDCG@5": 0.5372002124786377,
+      "primary": 0.6034988164901733,
+      "users": 22377,
+      "rows": 124909
+    }
+  },
+  "kept": true,
+  "error": null
+}

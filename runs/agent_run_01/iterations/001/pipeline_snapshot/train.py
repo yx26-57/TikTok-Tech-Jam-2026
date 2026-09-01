@@ -1,0 +1,174 @@
+"""Training entrypoint — this is what agent/orchestrator.py runs each
+iteration.
+
+IMPORTANT: this script reports VALID metrics only. That is not an
+oversight — the challenge rule is "the agent develops using only the
+training split and the public validation feedback; it never has access
+to the hidden test set." Even though the local KuaiRand-Pure download
+happens to contain the test-date rows too (for the starter kit's own
+self-check convenience), the iteration loop must never read them: doing
+so would let the agent implicitly overfit to test through repeated
+probing. Test-split scoring happens exactly once, after convergence, via
+pipeline/submit.py — outside this loop, not fed back into any prompt.
+
+Prints exactly one JSON line to stdout as the LAST line of output; stderr
+carries the human-readable epoch log. agent/orchestrator.py parses only
+that last stdout line.
+"""
+import argparse
+import collections
+import json
+import pickle
+import sys
+import time
+
+import numpy as np
+
+from data import load, encode
+from evaluate import evaluate
+from model import MODEL_REGISTRY
+
+
+def train(splits, model_name="fm", epochs=40, bs=8192, patience=4, seed=0,
+          model_kwargs=None, verbose=True):
+    model_kwargs = model_kwargs or {}
+    enc, dim = encode(splits)
+    Xtr, ytr, _ = enc['train']
+    Xva, yva, uva = enc['valid']
+    m = MODEL_REGISTRY[model_name](dim, seed=seed, **model_kwargs)
+    rng = np.random.default_rng(seed)
+    best, best_state, bad = -1.0, None, 0
+    for ep in range(1, epochs + 1):
+        idx = rng.permutation(len(ytr)); t0 = time.time()
+        losses = [m.step(Xtr[idx[i:i + bs]], ytr[idx[i:i + bs]]) for i in range(0, len(idx), bs)]
+        va = evaluate(uva, yva, m.predict(Xva))
+        if verbose:
+            print(f"  epoch {ep:2d} | loss {np.mean(losses):.4f} | valid GAUC {va['GAUC']:.4f} "
+                  f"nDCG@5 {va['nDCG@5']:.4f} primary {va['primary']:.4f} | {time.time()-t0:.1f}s",
+                  file=sys.stderr)
+        if va['primary'] > best + 1e-5:
+            best, bad = va['primary'], 0
+            best_state = m.state()
+        else:
+            bad += 1
+            if bad >= patience:
+                if verbose:
+                    print(f"  early stop at epoch {ep}", file=sys.stderr)
+                break
+    m.load_state(best_state)
+    return m, evaluate(uva, yva, m.predict(Xva)), dim
+
+
+def build_bpr_index(users, y):
+    """Groups train row-indices by user into flat arrays for O(1) vectorized
+    (positive, negative) pair sampling. Only users with >=1 positive AND
+    >=1 negative train row are eligible — a user with no contrast gives a
+    pairwise loss nothing to learn from (same reasoning evaluate.py uses to
+    exclude such users from GAUC).
+
+    Returns a dict of arrays consumed by sample_bpr_batch().
+    """
+    pos_by_user = collections.defaultdict(list)
+    neg_by_user = collections.defaultdict(list)
+    for i, (u, lab) in enumerate(zip(users, y)):
+        (pos_by_user if lab > 0.5 else neg_by_user)[u].append(i)
+    eligible = [u for u in pos_by_user if u in neg_by_user]
+
+    def flatten(by_user):
+        starts, counts, flat = [], [], []
+        for u in eligible:
+            starts.append(len(flat)); counts.append(len(by_user[u])); flat.extend(by_user[u])
+        return (np.array(flat, dtype=np.int64), np.array(starts, dtype=np.int64),
+                np.array(counts, dtype=np.int64))
+
+    pos_flat, pos_start, pos_count = flatten(pos_by_user)
+    neg_flat, neg_start, neg_count = flatten(neg_by_user)
+    return {"n_eligible": len(eligible),
+            "pos_flat": pos_flat, "pos_start": pos_start, "pos_count": pos_count,
+            "neg_flat": neg_flat, "neg_start": neg_start, "neg_count": neg_count}
+
+
+def sample_bpr_batch(idx, rng, size):
+    u = rng.integers(0, idx["n_eligible"], size=size)
+    p_off = rng.integers(0, idx["pos_count"][u])
+    n_off = rng.integers(0, idx["neg_count"][u])
+    pos_rows = idx["pos_flat"][idx["pos_start"][u] + p_off]
+    neg_rows = idx["neg_flat"][idx["neg_start"][u] + n_off]
+    return pos_rows, neg_rows
+
+
+def train_bpr(splits, model_name="fm", epochs=40, bs=8192, patience=4, seed=0,
+              model_kwargs=None, verbose=True):
+    """Same shape as train() (early stopping on validation primary, same
+    checkpointing), but each step is a pairwise BPR update sampled within
+    users instead of an i.i.d. pointwise batch. Pairs-per-epoch matches
+    train()'s per-epoch row budget (len(ytr)) so the two are comparable."""
+    model_kwargs = model_kwargs or {}
+    enc, dim = encode(splits)
+    Xtr, ytr, utr = enc['train']
+    Xva, yva, uva = enc['valid']
+    bpr_idx = build_bpr_index(utr, ytr)
+    if verbose:
+        print(f"  BPR-eligible users: {bpr_idx['n_eligible']} (of {len(set(utr))} train users)",
+              file=sys.stderr)
+    m = MODEL_REGISTRY[model_name](dim, seed=seed, **model_kwargs)
+    rng = np.random.default_rng(seed)
+    n_pairs_per_epoch = len(ytr)
+    best, best_state, bad = -1.0, None, 0
+    for ep in range(1, epochs + 1):
+        t0 = time.time()
+        losses = []
+        for _ in range(0, n_pairs_per_epoch, bs):
+            pos_rows, neg_rows = sample_bpr_batch(bpr_idx, rng, bs)
+            losses.append(m.step_bpr(Xtr[pos_rows], Xtr[neg_rows]))
+        va = evaluate(uva, yva, m.predict(Xva))
+        if verbose:
+            print(f"  epoch {ep:2d} | bpr loss {np.mean(losses):.4f} | valid GAUC {va['GAUC']:.4f} "
+                  f"nDCG@5 {va['nDCG@5']:.4f} primary {va['primary']:.4f} | {time.time()-t0:.1f}s",
+                  file=sys.stderr)
+        if va['primary'] > best + 1e-5:
+            best, bad = va['primary'], 0
+            best_state = m.state()
+        else:
+            bad += 1
+            if bad >= patience:
+                if verbose:
+                    print(f"  early stop at epoch {ep}", file=sys.stderr)
+                break
+    m.load_state(best_state)
+    return m, evaluate(uva, yva, m.predict(Xva)), dim
+
+
+if __name__ == '__main__':
+    ap = argparse.ArgumentParser()
+    ap.add_argument('--data_dir', default='./KuaiRand-Pure/data')
+    ap.add_argument('--model', default='fm')
+    ap.add_argument('--loss', default='pointwise', choices=['pointwise', 'bpr'],
+                     help='pointwise logloss (official baseline) or pairwise BPR ranking loss')
+    ap.add_argument('--epochs', type=int, default=40)
+    ap.add_argument('--seed', type=int, default=0)
+    ap.add_argument('--save_checkpoint', default=None,
+                     help='path to pickle the winning model state + config, '
+                          'for pipeline/submit.py to load later')
+    a = ap.parse_args()
+
+    print(f"loading {a.data_dir} ...", file=sys.stderr)
+    splits = load(a.data_dir)
+    print({k: len(v) for k, v in splits.items()}, file=sys.stderr)
+
+    train_fn = train_bpr if a.loss == 'bpr' else train
+    m, valid_metrics, dim = train_fn(splits, model_name=a.model, epochs=a.epochs, seed=a.seed)
+
+    if a.save_checkpoint:
+        with open(a.save_checkpoint, 'wb') as fh:
+            pickle.dump({
+                "model_name": a.model,
+                "dim": dim,
+                "state": m.state(),
+                "valid_metrics": valid_metrics,
+            }, fh)
+
+    # Last stdout line = what agent/orchestrator.py parses. Valid-only, by design.
+    # default=float handles numpy scalar types (e.g. float32) that evaluate.py's
+    # arithmetic can produce and that json.dumps can't serialize natively.
+    print(json.dumps({"valid": valid_metrics, "primary": valid_metrics["primary"]}, default=float))

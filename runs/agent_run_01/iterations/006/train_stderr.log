@@ -1,0 +1,16 @@
+loading ../starter_kit/KuaiRand-Pure/data ...
+{'train': 1141112, 'valid': 124909, 'test': 170588}
+  epoch  1 | loss 0.6391 | valid GAUC 0.6465 nDCG@5 0.5269 primary 0.5867 | 14.6s
+  epoch  2 | loss 0.5476 | valid GAUC 0.6586 nDCG@5 0.5322 primary 0.5954 | 13.2s
+  epoch  3 | loss 0.5128 | valid GAUC 0.6642 nDCG@5 0.5344 primary 0.5993 | 14.1s
+  epoch  4 | loss 0.5004 | valid GAUC 0.6645 nDCG@5 0.5348 primary 0.5996 | 12.8s
+  epoch  5 | loss 0.4941 | valid GAUC 0.6662 nDCG@5 0.5358 primary 0.6010 | 14.5s
+  epoch  6 | loss 0.4897 | valid GAUC 0.6661 nDCG@5 0.5353 primary 0.6007 | 12.8s
+  epoch  7 | loss 0.4860 | valid GAUC 0.6671 nDCG@5 0.5358 primary 0.6015 | 13.0s
+  epoch  8 | loss 0.4822 | valid GAUC 0.6673 nDCG@5 0.5361 primary 0.6017 | 12.5s
+  epoch  9 | loss 0.4786 | valid GAUC 0.6670 nDCG@5 0.5350 primary 0.6010 | 14.6s
+  epoch 10 | loss 0.4747 | valid GAUC 0.6652 nDCG@5 0.5342 primary 0.5997 | 12.7s
+  epoch 11 | loss 0.4708 | valid GAUC 0.6641 nDCG@5 0.5339 primary 0.5990 | 14.6s
+  epoch 12 | loss 0.4670 | valid GAUC 0.6647 nDCG@5 0.5343 primary 0.5995 | 13.0s
+  early stop at epoch 12
+{"valid": {"GAUC": 0.6672775149345398, "nDCG@5": 0.5361286401748657, "primary": 0.6017030477523804, "users": 22377, "rows": 124909}, "primary": 0.6017030477523804}

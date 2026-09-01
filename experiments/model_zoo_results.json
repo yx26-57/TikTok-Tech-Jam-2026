@@ -1,0 +1,130 @@
+[
+  {
+    "model": "Logistic Regression (one-hot, linear)",
+    "valid_primary_mean": 0.6033555551584988,
+    "valid_primary_std": 0.0,
+    "valid_GAUC_mean": 0.6697243049458835,
+    "valid_nDCG5_mean": 0.5369868053711141,
+    "delta_vs_fm_baseline": 0.0019155551584988384,
+    "frac_of_headroom_pct": 0.7756540162369768,
+    "elapsed_seconds": 93.74606657028198,
+    "seeds": [
+      0,
+      1,
+      2
+    ],
+    "note": "no feature interactions \u2014 FM's linear term alone"
+  },
+  {
+    "model": "Decision Tree (target-encoded, depth=10)",
+    "valid_primary_mean": 0.5917605476867572,
+    "valid_primary_std": 1.7918203767386933e-05,
+    "valid_GAUC_mean": 0.6539555206393346,
+    "valid_nDCG5_mean": 0.5295655747341798,
+    "delta_vs_fm_baseline": -0.009679452313242742,
+    "frac_of_headroom_pct": -3.9194413318929135,
+    "elapsed_seconds": 8.84482192993164,
+    "seeds": [
+      0,
+      1,
+      2
+    ],
+    "note": ""
+  },
+  {
+    "model": "Random Forest (target-encoded, 200 trees)",
+    "valid_primary_mean": 0.5971040897497585,
+    "valid_primary_std": 0.00013594855196396465,
+    "valid_GAUC_mean": 0.6617776689642112,
+    "valid_nDCG5_mean": 0.5324305105353058,
+    "delta_vs_fm_baseline": -0.004335910250241493,
+    "frac_of_headroom_pct": -1.7557135771952912,
+    "elapsed_seconds": 349.62865447998047,
+    "seeds": [
+      0,
+      1,
+      2
+    ],
+    "note": ""
+  },
+  {
+    "model": "XGBoost (native categorical, 300 trees)",
+    "valid_primary_mean": 0.5918128360552101,
+    "valid_primary_std": 0.00022795768421780897,
+    "valid_GAUC_mean": 0.6531017917840422,
+    "valid_nDCG5_mean": 0.5305238803263782,
+    "delta_vs_fm_baseline": -0.009627163944789907,
+    "frac_of_headroom_pct": -3.8982685231575576,
+    "elapsed_seconds": 342.0526533126831,
+    "seeds": [
+      0,
+      1,
+      2
+    ],
+    "note": ""
+  },
+  {
+    "model": "Deep MLP (torch, emb=32, [256,128,64], 6 epochs, best-epoch)",
+    "valid_primary_mean": 0.6005560529871462,
+    "valid_primary_std": 0.0007344390855637389,
+    "valid_GAUC_mean": 0.6659537027487473,
+    "valid_nDCG5_mean": 0.5351584032255449,
+    "delta_vs_fm_baseline": -0.0008839470128537696,
+    "frac_of_headroom_pct": -0.35793124913094,
+    "elapsed_seconds": 251.60348677635193,
+    "seeds": [
+      0,
+      1,
+      2
+    ],
+    "note": "best epoch per seed by valid primary (exploratory probe only)"
+  },
+  {
+    "model": "Deep & Cross Network (torch, emb=32, 3 cross layers + [128,64] deep, 6 epochs)",
+    "valid_primary_mean": 0.6016531769765562,
+    "valid_primary_std": 0.0007582053912576357,
+    "valid_GAUC_mean": 0.667609094092161,
+    "valid_nDCG5_mean": 0.5356972598609513,
+    "delta_vs_fm_baseline": 0.00021317697655620638,
+    "frac_of_headroom_pct": 0.08632044726117846,
+    "elapsed_seconds": 178.54239130020142,
+    "seeds": [
+      0,
+      1,
+      2
+    ],
+    "note": "best epoch per seed by valid primary (exploratory probe only)"
+  },
+  {
+    "model": "Wide & Deep (torch, emb=32, [256,128,64], 6 epochs)",
+    "valid_primary_mean": 0.6011066213543291,
+    "valid_primary_std": 0.0003022626115366295,
+    "valid_GAUC_mean": 0.66677802083034,
+    "valid_nDCG5_mean": 0.5354352218783182,
+    "delta_vs_fm_baseline": -0.0003333786456708454,
+    "frac_of_headroom_pct": -0.1349929728178026,
+    "elapsed_seconds": 254.61750483512878,
+    "seeds": [
+      0,
+      1,
+      2
+    ],
+    "note": "best epoch per seed by valid primary (exploratory probe only)"
+  },
+  {
+    "model": "Deep MLP (TensorFlow/Keras, emb=32, [256,128,64], 6 epochs) \u2014 cross-check",
+    "valid_primary_mean": 0.6007724870723052,
+    "valid_primary_std": 0.0006215487689827367,
+    "valid_GAUC_mean": 0.6659560623413395,
+    "valid_nDCG5_mean": 0.535588911803271,
+    "delta_vs_fm_baseline": -0.0006675129276947356,
+    "frac_of_headroom_pct": -0.27029192083525083,
+    "elapsed_seconds": 347.8897364139557,
+    "seeds": [
+      0,
+      1,
+      2
+    ],
+    "note": "cross-checks run_deep_mlp.py's PyTorch result with a different framework, same architecture"
+  }
+]

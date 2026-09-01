@@ -1,0 +1,13 @@
+{"t": 1788123356.636, "node": "memory", "iteration": 1, "records": 1, "best_score": "0.60419", "budget_left": 3}
+{"t": 1788123356.639, "node": "planner", "direction": "Add AutoInt-style multi-head self-attention over the field embeddings.", "considered": 3, "selected": "A - B re-treads a measured-flat sweep and C is a measured ne", "expected": "HIGH", "decision": "CONTINUE"}
+{"t": 1788123356.639, "node": "planner.candidate", "label": "A", "gain": "HIGH", "conf": "MEDIUM", "cost": "320s", "novelty": "HIGH", "idea": "Add an AutoInt self-attention interaction block"}
+{"t": 1788123356.639, "node": "planner.candidate", "label": "B", "gain": "LOW", "conf": "HIGH", "cost": "300s", "novelty": "LOW", "idea": "Sweep the DeepFM head's hidden size again"}
+{"t": 1788123356.639, "node": "planner.candidate", "label": "C", "gain": "LOW", "conf": "HIGH", "cost": "400s", "novelty": "MEDIUM", "idea": "Swap in LightGBM via a new training loop"}
+{"t": 1788123356.658, "node": "researcher", "retrieved": ["arch-fm_autoint", "technique-field-aware", "arch-fm_afm"]}
+{"t": 1788123356.659, "node": "proposal", "file": "data.py", "model": "fm_deep", "loss": "pointwise"}
+{"t": 1788123356.661, "node": "validator", "verdict": "valid"}
+{"t": 1788123555.281, "node": "ml", "result": "ok", "primary": "0.60419", "secs": "199"}
+{"t": 1788123555.282, "node": "evaluator", "primary": "0.60419", "before": "0.60419", "delta": "+0.00000", "improved": false, "GAUC": "0.6707", "nDCG5": "0.5375"}
+{"t": 1788123555.284, "node": "reflector", "verdict": "NO_EFFECT"}
+{"t": 1788123555.284, "node": "recovery", "reason": "did not beat best-so-far by >0.001"}
+{"t": 1788123555.288, "node": "convergence", "converged": true, "reason": "max_iterations_reached", "best": "0.60419"}

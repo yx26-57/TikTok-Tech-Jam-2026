@@ -1,0 +1,52 @@
+--- a/model.py
++++ b/model.py
+@@ -1,7 +1,8 @@
+ """Model definitions.
+ 
+ FM is the official baseline model (copied verbatim from the starter kit).
+-FMDeepFM adds a non-linear deep MLP interaction head over concatenated embeddings.
++FMDeepFM adds a non-linear deep MLP interaction head over concatenated field embeddings
++and explicit 2nd-order pairwise Hadamard interaction vectors (PNN-style).
+ 
+ Contract: every class registered in MODEL_REGISTRY must implement
+     step(X, y) -> float loss           # one gradient step on a batch
+@@ -66,7 +67,7 @@
+ 
+ 
+ class DeepFMModule(nn.Module):
+-    def __init__(self, dim, num_fields=5, k=16, hidden_dims=(64, 32), dropout=0.1):
++    def __init__(self, dim, num_fields=5, k=16, hidden_dims=(128, 64), dropout=0.1):
+         super().__init__()
+         self.num_fields = num_fields
+         self.k = k
+@@ -77,10 +78,12 @@
+         nn.init.normal_(self.v.weight, std=0.01)
+         nn.init.zeros_(self.w.weight)
+ 
+-        in_dim = num_fields * k
++        num_pairs = num_fields * (num_fields - 1) // 2
++        in_dim = num_fields * k + num_pairs * k
+         layers = []
+         for h in hidden_dims:
+             layers.append(nn.Linear(in_dim, h))
++            layers.append(nn.BatchNorm1d(h))
+             layers.append(nn.ReLU())
+             if dropout > 0:
+                 layers.append(nn.Dropout(dropout))
+@@ -97,7 +100,15 @@
+         sq_sum_emb = sum_emb ** 2
+         fm_out = 0.5 * (sq_sum_emb - sum_sq_emb).sum(dim=1)
+ 
+-        deep_in = emb.view(x.size(0), -1)
++        # Pairwise Hadamard products (PNN-style explicit interaction vectors)
++        pairs = []
++        for i in range(self.num_fields):
++            for j in range(i + 1, self.num_fields):
++                pairs.append(emb[:, i, :] * emb[:, j, :])
++        pairwise_prod = torch.cat(pairs, dim=1)  # (B, num_pairs * k)
++
++        raw_emb_flat = emb.view(x.size(0), -1)   # (B, num_fields * k)
++        deep_in = torch.cat([raw_emb_flat, pairwise_prod], dim=1)
+         deep_out = self.deep(deep_in).squeeze(-1)
+ 
+         return linear_out + fm_out + deep_out

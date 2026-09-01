@@ -1,0 +1,13 @@
+{
+  "iteration": 3,
+  "hypothesis": "Multi-task with is_click as auxiliary signal, shared embeddings (see hypothesis.md).",
+  "files": ["data.py", "model.py", "train.py"],
+  "score_before": 0.6014695167541504,
+  "score_after": 0.601820707321167,
+  "metrics": {
+    "valid": {"GAUC": 0.6671318411827087, "nDCG@5": 0.53650963306427, "primary": 0.601820707321167, "users": 22377, "rows": 124909}
+  },
+  "kept": true,
+  "note": "First improvement over baseline. New current-best. aux_weight=0.3 untuned -- candidate for follow-up tuning.",
+  "error": null
+}

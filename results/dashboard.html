@@ -1,0 +1,451 @@
+<title>Iteration Log</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&family=Instrument+Serif:ital@0;1&display=swap">
+<style>
+  /* ---- tokens: complete light palette on bare :root ---- */
+  :root{
+    --ground:#F2F5F7;
+    --surface:#FFFFFF;
+    --surface-2:#E9EEF2;
+    --ink:#131C26;
+    --muted:#5A6A79;
+    --line:#D3DCE3;
+    --line-soft:#E4EAEF;
+    --accent:#0D7C78;
+    --accent-soft:#0d7c781a;
+    --kept:#2C7A57;
+    --kept-bg:#2c7a571a;
+    --noise:#8A5F16;
+    --noise-bg:#8a5f161a;
+    --fail:#A93A2A;
+    --fail-bg:#a93a2a1a;
+    --band:#0d7c7814;
+    --shadow:0 1px 2px #131c260d, 0 8px 24px -12px #131c261f;
+    --serif:"Instrument Serif",Georgia,"Times New Roman",serif;
+    --sans:"IBM Plex Sans",-apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif;
+    --mono:"IBM Plex Mono",ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  }
+  @media (prefers-color-scheme:dark){
+    :root:not([data-theme="light"]){
+      --ground:#10171F; --surface:#19222C; --surface-2:#212C38;
+      --ink:#E6ECF2; --muted:#8FA0B1; --line:#2C3846; --line-soft:#232E3A;
+      --accent:#34B5AF; --accent-soft:#34b5af1f;
+      --kept:#4EC08A; --kept-bg:#4ec08a1f;
+      --noise:#D8A445; --noise-bg:#d8a4451f;
+      --fail:#E6705B; --fail-bg:#e6705b1f;
+      --band:#34b5af14;
+      --shadow:0 1px 2px #0006, 0 8px 24px -12px #0009;
+    }
+  }
+  :root[data-theme="dark"]{
+    --ground:#10171F; --surface:#19222C; --surface-2:#212C38;
+    --ink:#E6ECF2; --muted:#8FA0B1; --line:#2C3846; --line-soft:#232E3A;
+    --accent:#34B5AF; --accent-soft:#34b5af1f;
+    --kept:#4EC08A; --kept-bg:#4ec08a1f;
+    --noise:#D8A445; --noise-bg:#d8a4451f;
+    --fail:#E6705B; --fail-bg:#e6705b1f;
+    --band:#34b5af14;
+    --shadow:0 1px 2px #0006, 0 8px 24px -12px #0009;
+  }
+
+  *{box-sizing:border-box}
+  body{background:var(--ground);color:var(--ink);font-family:var(--sans);
+       line-height:1.55;-webkit-font-smoothing:antialiased}
+  .wrap{max-width:1080px;margin:0 auto;padding:40px 24px 96px}
+  h1,h2,h3{text-wrap:balance;margin:0}
+  a{color:var(--accent)}
+
+  .eyebrow{font-size:11px;font-weight:600;letter-spacing:.14em;text-transform:uppercase;
+           color:var(--muted);margin:0 0 10px}
+  h1{font-family:var(--serif);font-weight:400;font-size:clamp(38px,6vw,60px);
+     line-height:1.02;letter-spacing:-.01em}
+  .lede{max-width:64ch;color:var(--muted);font-size:16px;margin:14px 0 0}
+
+  /* ---- verdict strip ---- */
+  .verdict{display:grid;grid-template-columns:repeat(auto-fit,minmax(168px,1fr));gap:1px;
+           background:var(--line-soft);border:1px solid var(--line);border-radius:10px;
+           overflow:hidden;margin:32px 0 8px}
+  .vcell{background:var(--surface);padding:16px 18px}
+  .vlabel{font-size:10.5px;font-weight:600;letter-spacing:.12em;text-transform:uppercase;
+          color:var(--muted)}
+  .vnum{font-family:var(--mono);font-variant-numeric:tabular-nums;font-size:25px;
+        font-weight:500;letter-spacing:-.02em;margin-top:6px;line-height:1.1}
+  .vsub{font-size:12px;color:var(--muted);margin-top:3px}
+
+  /* ---- chart ---- */
+  .panel{background:var(--surface);border:1px solid var(--line);border-radius:10px;
+         box-shadow:var(--shadow);margin:28px 0}
+  .panel-hd{padding:18px 20px 0}
+  .panel-hd h2{font-size:15px;font-weight:600;letter-spacing:-.005em}
+  .panel-hd p{margin:6px 0 0;font-size:13px;color:var(--muted);max-width:70ch}
+  .chart{padding:8px 12px 16px;overflow-x:auto}
+  svg{display:block;min-width:660px;width:100%;height:auto}
+  .legend{display:flex;flex-wrap:wrap;gap:16px;padding:0 20px 18px;font-size:12px;
+          color:var(--muted);align-items:center}
+  .lg{display:inline-flex;align-items:center;gap:7px}
+  .dot{width:9px;height:9px;border-radius:50%;flex:none}
+  .swatch{width:22px;height:11px;border-radius:2px;flex:none;
+          background:var(--band);border:1px dashed var(--accent)}
+
+  /* ---- controls ---- */
+  .controls{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:34px 0 6px}
+  .controls .ct{font-size:11px;font-weight:600;letter-spacing:.12em;text-transform:uppercase;
+                color:var(--muted);margin-right:4px}
+  .chip{font:inherit;font-size:12.5px;font-weight:500;color:var(--muted);
+        background:var(--surface);border:1px solid var(--line);border-radius:999px;
+        padding:6px 13px;cursor:pointer;transition:.15s}
+  .chip:hover{border-color:var(--accent);color:var(--ink)}
+  .chip[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:#fff}
+  :root[data-theme="dark"] .chip[aria-pressed="true"],
+  .chip[aria-pressed="true"]{color:#fff}
+  @media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .chip[aria-pressed="true"]{color:#07100f}}
+  :root[data-theme="dark"] .chip[aria-pressed="true"]{color:#07100f}
+  .chip:focus-visible,summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+  /* ---- run sections ---- */
+  .run{margin:26px 0 0}
+  .run-hd{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:baseline;
+          padding:0 0 10px;border-bottom:1px solid var(--line)}
+  .run-hd h2{font-family:var(--serif);font-weight:400;font-size:26px;letter-spacing:-.01em}
+  .run-meta{font-family:var(--mono);font-size:11.5px;color:var(--muted);
+            font-variant-numeric:tabular-nums}
+  .run-note{font-size:13.5px;color:var(--muted);max-width:74ch;margin:12px 0 16px}
+  .tag{font-size:10.5px;font-weight:600;letter-spacing:.1em;text-transform:uppercase;
+       padding:3px 8px;border-radius:4px;background:var(--surface-2);color:var(--muted)}
+  .tag.harness{background:var(--noise-bg);color:var(--noise)}
+
+  /* ---- iteration cards ---- */
+  .iters{display:flex;flex-direction:column;gap:10px}
+  details.it{background:var(--surface);border:1px solid var(--line);border-radius:9px;
+             overflow:hidden}
+  details.it[open]{box-shadow:var(--shadow)}
+  details.it.kept{border-left:3px solid var(--kept)}
+  details.it.disc{border-left:3px solid var(--noise)}
+  details.it.err{border-left:3px solid var(--fail)}
+  details.it.base{border-left:3px solid var(--muted)}
+  summary{cursor:pointer;list-style:none;padding:14px 18px;display:grid;
+          grid-template-columns:38px 1fr auto;gap:14px;align-items:start}
+  summary::-webkit-details-marker{display:none}
+  .itnum{font-family:var(--mono);font-size:12px;font-weight:600;color:var(--muted);
+         padding-top:2px;font-variant-numeric:tabular-nums}
+  .hyp{font-size:14px;line-height:1.5;margin:0}
+  .subrow{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;align-items:center}
+  .pill{font-size:10.5px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;
+        padding:2.5px 7px;border-radius:4px}
+  .pill.kept{background:var(--kept-bg);color:var(--kept)}
+  .pill.disc{background:var(--noise-bg);color:var(--noise)}
+  .pill.err{background:var(--fail-bg);color:var(--fail)}
+  .pill.base{background:var(--surface-2);color:var(--muted)}
+  .pill.retr{background:var(--fail-bg);color:var(--fail)}
+  .mono-chip{font-family:var(--mono);font-size:11px;color:var(--muted);
+             background:var(--surface-2);padding:2.5px 7px;border-radius:4px}
+  .scorebox{text-align:right;white-space:nowrap;padding-top:1px}
+  .score{font-family:var(--mono);font-variant-numeric:tabular-nums;font-size:19px;
+         font-weight:500;letter-spacing:-.02em;line-height:1.15}
+  .delta{font-family:var(--mono);font-variant-numeric:tabular-nums;font-size:12px;margin-top:2px}
+  .delta.up{color:var(--kept)} .delta.down{color:var(--fail)} .delta.flat{color:var(--muted)}
+  .noscore{font-family:var(--mono);font-size:12px;color:var(--muted)}
+
+  .body{padding:2px 18px 18px 70px;border-top:1px solid var(--line-soft);margin-top:2px}
+  .body h4{font-size:10.5px;font-weight:600;letter-spacing:.12em;text-transform:uppercase;
+           color:var(--muted);margin:16px 0 6px}
+  .body h4:first-child{margin-top:14px}
+  .prose{font-size:14px;line-height:1.6;max-width:70ch;margin:0}
+  .prose.quote{font-family:var(--serif);font-size:17px;line-height:1.45;color:var(--ink)}
+  .kv{display:flex;flex-wrap:wrap;gap:14px;font-family:var(--mono);font-size:12px;
+      color:var(--muted);font-variant-numeric:tabular-nums}
+  .kv b{color:var(--ink);font-weight:500}
+  .defs{display:flex;flex-wrap:wrap;gap:6px}
+  .def{font-family:var(--mono);font-size:11.5px;background:var(--accent-soft);
+       color:var(--accent);padding:3px 8px;border-radius:4px}
+  pre{font-family:var(--mono);font-size:11.5px;line-height:1.5;background:var(--surface-2);
+      border:1px solid var(--line-soft);border-radius:6px;padding:12px 14px;
+      overflow-x:auto;margin:0;max-height:340px}
+  pre .a{color:var(--kept)} pre .d{color:var(--fail)} pre .h{color:var(--muted)}
+  .srcnote{font-size:12px;color:var(--muted);font-style:italic;margin:8px 0 0}
+  .errbox{font-family:var(--mono);font-size:11.5px;background:var(--fail-bg);
+          border:1px solid var(--fail);border-radius:6px;padding:10px 12px;
+          color:var(--ink);overflow-x:auto;max-height:220px;margin:0}
+
+  footer{margin-top:56px;padding-top:22px;border-top:1px solid var(--line);
+         font-size:13px;color:var(--muted);max-width:74ch}
+  footer p{margin:0 0 10px}
+  code{font-family:var(--mono);font-size:.92em;background:var(--surface-2);
+       padding:1px 5px;border-radius:3px}
+  @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+  @media (max-width:620px){
+    summary{grid-template-columns:30px 1fr;gap:10px}
+    .scorebox{grid-column:2;text-align:left;margin-top:8px}
+    .body{padding-left:18px}
+  }
+</style>
+
+<div class="wrap">
+  <p class="eyebrow">KuaiRand-Pure · autonomous ML agent</p>
+  <h1>Every hypothesis the agent tried</h1>
+  <p class="lede">
+    Each row is one experiment: what the agent proposed, what it changed in the code, and
+    what the validation score did. The hard part of this benchmark isn't producing a number —
+    it's telling a real improvement apart from seed noise, so every score here is a mean over
+    3 seeds and is plotted against the noise floor.
+  </p>
+
+  <div class="verdict" id="verdict"></div>
+
+  <section class="panel">
+    <div class="panel-hd">
+      <h2>Signal against the noise floor</h2>
+      <p>
+        Baseline is <strong>0.60144</strong>; the band is &plusmn;0.0008, the seed-to-seed
+        standard deviation measured on this benchmark. Anything inside the band is
+        indistinguishable from re-running the same model with a different random seed.
+        That band is why most of these iterations were discarded.
+      </p>
+    </div>
+    <div class="chart"><svg id="chart" role="img"
+      aria-label="Validation primary score for every iteration, plotted against a plus-or-minus 0.0008 seed-noise band around the 0.60144 baseline."></svg></div>
+    <div class="legend">
+      <span class="lg"><span class="dot" style="background:var(--kept)"></span>Kept</span>
+      <span class="lg"><span class="dot" style="background:var(--noise)"></span>Discarded</span>
+      <span class="lg"><span class="dot" style="background:var(--muted)"></span>Baseline</span>
+      <span class="lg"><span class="swatch"></span>&plusmn;1 seed std</span>
+      <span class="lg" style="color:var(--fail)">Iterations that failed to run produce no score
+        and so are absent here — find them in the list below.</span>
+    </div>
+  </section>
+
+  <div class="controls" id="controls">
+    <span class="ct">Show</span>
+  </div>
+
+  <div id="runs"></div>
+
+  <footer>
+    <p><strong>How to read a score.</strong> Every number is the mean validation
+    <em>primary</em> (the average of GAUC and nDCG@5) across seeds 0, 1 and 2. A candidate is
+    kept only if that mean beats the best-so-far by more than 0.001 — comfortably above the
+    ~0.0003–0.0008 seed std. Early in the project several single-seed "wins" turned out to be
+    noise; iteration 8 of Phase 1 is the check that caught it and retracted them.</p>
+    <p><strong>Test scores are deliberately absent.</strong> The agent develops against train
+    and validation only. The held-out test set was scored once, after convergence, and never
+    fed back into any prompt.</p>
+    <p>Generated from the run logs by <code>results/build_dashboard_data.py</code>; every
+    figure traces to a <code>run_log.jsonl</code> or per-iteration <code>metrics.json</code>
+    in the repo.</p>
+  </footer>
+</div>
+
+<script id="data" type="application/json">__DATA__</script>
+<script>
+(function(){
+  const DATA = JSON.parse(document.getElementById('data').textContent);
+  const BASE = DATA.baseline, NOISE = 0.0008;
+  const fmt = n => n==null ? '—' : n.toFixed(5);
+  const esc = s => String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+
+  function status(it){
+    if(it.iteration===0) return 'base';
+    if(it.error) return 'err';
+    if(it.retracted) return 'disc';
+    return it.kept ? 'kept' : 'disc';
+  }
+  const LABEL={base:'Baseline',err:'Failed to run',kept:'Kept',disc:'Discarded'};
+
+  /* ---------- verdict strip ---------- */
+  const real = DATA.runs.filter(r=>r.real);
+  const allIters = real.flatMap(r=>r.iterations);
+  const scored = allIters.filter(i=>typeof i.score_after==='number');
+  const best = scored.reduce((a,b)=>b.score_after>a.score_after?b:a);
+  const bestKept = scored.filter(i=>i.kept&&!i.retracted&&i.iteration!==0)
+                         .reduce((a,b)=>b.score_after>a.score_after?b:a);
+  const nDisc = allIters.filter(i=>i.iteration!==0&&(!i.kept||i.retracted)&&!i.error).length;
+  const nErr = allIters.filter(i=>i.error).length;
+  document.getElementById('verdict').innerHTML = [
+    ['Best validated', fmt(bestKept.score_after), `${bestKept.model||'fm_deep'} · kept`],
+    ['Gain over baseline', '+'+(bestKept.score_after-BASE).toFixed(5),
+      `${((bestKept.score_after-BASE)/NOISE).toFixed(1)}× the seed std`],
+    ['Seed noise floor', '±'+NOISE.toFixed(4), 'the bar every result must clear'],
+    ['Experiments run', String(allIters.filter(i=>i.iteration!==0).length),
+      `${nDisc} discarded · ${nErr} failed to run`]
+  ].map(([l,n,s])=>`<div class="vcell"><div class="vlabel">${l}</div>
+      <div class="vnum">${n}</div><div class="vsub">${esc(s)}</div></div>`).join('');
+
+  /* ---------- chart ---------- */
+  function drawChart(){
+    const pts=[];
+    real.forEach(r=>r.iterations.forEach(it=>{
+      if(typeof it.score_after==='number') pts.push({it,run:r});
+    }));
+    const W=Math.max(680,pts.length*46+120), H=300, L=68,R=22,T=22,B=64;
+    const lo=Math.min(...pts.map(p=>p.it.score_after), BASE-NOISE)-0.0012;
+    const hi=Math.max(...pts.map(p=>p.it.score_after), BASE+NOISE)+0.0012;
+    const y=v=>T+(hi-v)/(hi-lo)*(H-T-B);
+    const x=i=>L+i*((W-L-R)/Math.max(1,pts.length-1));
+    const svg=document.getElementById('chart');
+    svg.setAttribute('viewBox',`0 0 ${W} ${H}`);
+    let s='';
+    // noise band
+    s+=`<rect x="${L-14}" y="${y(BASE+NOISE)}" width="${W-L-R+22}"
+         height="${y(BASE-NOISE)-y(BASE+NOISE)}" fill="var(--band)"
+         stroke="var(--accent)" stroke-width="1" stroke-dasharray="3 3" rx="2"/>`;
+    s+=`<line x1="${L-14}" x2="${W-R+8}" y1="${y(BASE)}" y2="${y(BASE)}"
+         stroke="var(--muted)" stroke-width="1" stroke-dasharray="2 4"/>`;
+    // y ticks
+    for(let v=Math.ceil(lo*1000)/1000; v<=hi; v+=0.002){
+      s+=`<text x="${L-20}" y="${y(v)+4}" text-anchor="end" font-family="var(--mono)"
+           font-size="10.5" fill="var(--muted)">${v.toFixed(3)}</text>`;
+      s+=`<line x1="${L-14}" x2="${W-R+8}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line-soft)"
+           stroke-width="1"/>`;
+    }
+    s+=`<text x="${L-14}" y="${y(BASE)-7}" font-family="var(--sans)" font-size="10.5"
+         font-weight="600" fill="var(--muted)" letter-spacing=".08em">BASELINE</text>`;
+    // connect within run
+    let prev=null;
+    pts.forEach((p,i)=>{
+      if(prev && prev.run===p.run)
+        s+=`<line x1="${x(i-1)}" y1="${y(prev.it.score_after)}" x2="${x(i)}"
+             y2="${y(p.it.score_after)}" stroke="var(--line)" stroke-width="1.5"/>`;
+      prev=p;
+    });
+    // dots + labels
+    pts.forEach((p,i)=>{
+      const st=status(p.it), c=`var(--${st==='base'?'muted':st==='disc'?'noise':st})`;
+      const rr=st==='kept'?6:4.5;
+      s+=`<circle cx="${x(i)}" cy="${y(p.it.score_after)}" r="${rr}" fill="${c}"
+           stroke="var(--surface)" stroke-width="2"><title>${esc(p.run.phase)} · iteration ${p.it.iteration} · ${fmt(p.it.score_after)} · ${LABEL[st]}</title></circle>`;
+      s+=`<text x="${x(i)}" y="${H-B+18}" text-anchor="middle" font-family="var(--mono)"
+           font-size="10" fill="var(--muted)">${p.it.iteration}</text>`;
+    });
+    // run brackets
+    let start=0;
+    pts.forEach((p,i)=>{
+      const last = i===pts.length-1 || pts[i+1].run!==p.run;
+      if(last){
+        const mid=(x(start)+x(i))/2;
+        s+=`<line x1="${x(start)}" x2="${x(i)}" y1="${H-B+30}" y2="${H-B+30}"
+             stroke="var(--line)" stroke-width="1"/>`;
+        s+=`<text x="${mid}" y="${H-B+46}" text-anchor="middle" font-family="var(--sans)"
+             font-size="10.5" font-weight="600" fill="var(--muted)"
+             letter-spacing=".05em">${esc(p.run.short || p.run.phase.toUpperCase())}</text>`;
+        start=i+1;
+      }
+    });
+    svg.innerHTML=s;
+  }
+
+  /* ---------- iteration cards ---------- */
+  function diffHTML(patch){
+    return patch.split('\n').slice(0,220).map(l=>{
+      const c=l.startsWith('+')&&!l.startsWith('+++')?'a':
+              l.startsWith('-')&&!l.startsWith('---')?'d':
+              (l.startsWith('@@')||l.startsWith('---')||l.startsWith('+++'))?'h':'';
+      return c?`<span class="${c}">${esc(l)}</span>`:esc(l);
+    }).join('\n');
+  }
+
+  function card(it, run){
+    const st=status(it), d=it.diff;
+    const delta = (typeof it.score_after==='number' && typeof it.score_before==='number')
+      ? it.score_after-it.score_before : null;
+    const dcls = delta==null?'flat':delta>0.0001?'up':delta<-0.0001?'down':'flat';
+    const scoreHTML = typeof it.score_after==='number'
+      ? `<div class="score">${fmt(it.score_after)}</div>
+         ${delta!=null?`<div class="delta ${dcls}">${delta>=0?'+':''}${delta.toFixed(5)}</div>`:''}
+         ${it.score_std!=null?`<div class="delta flat">± ${it.score_std.toFixed(5)}</div>`:''}`
+      : `<div class="noscore">no score</div>`;
+
+    const chips=[];
+    (it.files||[]).forEach(f=>chips.push(`<span class="mono-chip">${esc(f)}</span>`));
+    if(it.model) chips.push(`<span class="mono-chip">model: ${esc(it.model)}</span>`);
+    if(d) chips.push(`<span class="mono-chip">+${d.added} −${d.removed}</span>`);
+
+    let body='';
+    if(it.plan) body+=`<h4>Planner direction</h4><p class="prose">${esc(it.plan)}</p>`;
+    if(it.hypothesis && it.iteration!==0)
+      body+=`<h4>Hypothesis</h4><p class="prose quote">${esc(it.hypothesis)}</p>`;
+    if(it.retracted) body+=`<h4>Retracted</h4><p class="prose">${esc(it.retracted)}</p>`;
+    if(d && d.new_defs.length)
+      body+=`<h4>Definitions added in this diff</h4><div class="defs">${
+        d.new_defs.map(x=>`<span class="def">${esc(x)}</span>`).join('')}</div>`;
+    if(typeof it.score_after==='number'){
+      const kv=[`<span>primary <b>${fmt(it.score_after)}</b></span>`];
+      if(it.gauc) kv.push(`<span>GAUC <b>${it.gauc.toFixed(4)}</b></span>`);
+      if(it.ndcg5) kv.push(`<span>nDCG@5 <b>${it.ndcg5.toFixed(4)}</b></span>`);
+      if(it.per_seed) Object.entries(it.per_seed).forEach(([k,v])=>{
+        if(typeof v==='number') kv.push(`<span>${esc(k)} <b>${v.toFixed(5)}</b></span>`);
+      });
+      body+=`<h4>Measured</h4><div class="kv">${kv.join('')}</div>`;
+    }
+    if(it.source_note) body+=`<p class="srcnote">${esc(it.source_note)}</p>`;
+    if(it.reflection) body+=`<h4>Reflection</h4><p class="prose">${esc(it.reflection)}</p>`;
+    if(it.knowledge_used && it.knowledge_used.length)
+      body+=`<h4>Retrieved by the researcher</h4><div class="defs">${
+        it.knowledge_used.map(k=>`<span class="def">${esc(k)}</span>`).join('')}</div>`;
+    if(it.error)
+      body+=`<h4>Why it failed</h4><pre class="errbox">${esc(String(it.error).slice(0,1400))}</pre>`;
+    if(d && d.patch) body+=`<h4>Diff</h4><pre>${diffHTML(d.patch)}</pre>`;
+    if(!body) body='<p class="prose" style="color:var(--muted)">No further detail recorded.</p>';
+
+    const pills=[`<span class="pill ${st}">${LABEL[st]}</span>`];
+    if(it.retracted) pills.push('<span class="pill retr">Retracted</span>');
+
+    return `<details class="it ${st}">
+      <summary>
+        <span class="itnum">${it.iteration===0?'BASE':String(it.iteration).padStart(2,'0')}</span>
+        <span>
+          <p class="hyp">${esc((it.hypothesis||it.plan||'(no hypothesis recorded)').slice(0,240))}</p>
+          <span class="subrow">${pills.join('')}${chips.join('')}</span>
+        </span>
+        <span class="scorebox">${scoreHTML}</span>
+      </summary>
+      <div class="body">${body}</div>
+    </details>`;
+  }
+
+  function renderRuns(showHarness){
+    document.getElementById('runs').innerHTML = DATA.runs
+      .filter(r=>showHarness || r.real)
+      .map(r=>{
+        const bits=[`${r.n_iterations} iterations`, `${r.n_kept} kept`];
+        if(r.n_errors) bits.push(`${r.n_errors} failed`);
+        if(r.best_kept) bits.push(`best ${fmt(r.best_kept)}`);
+        if(r.summary && r.summary.stop_reason) bits.push(`stop: ${r.summary.stop_reason}`);
+        return `<section class="run">
+          <div class="run-hd">
+            <h2>${esc(r.phase)}</h2>
+            ${r.real?'':'<span class="tag harness">Harness test</span>'}
+            <span class="tag">${esc(r.agent)}</span>
+            <span class="run-meta">${esc(bits.join('  ·  '))}</span>
+          </div>
+          <p class="run-note">${esc(r.note)}</p>
+          <div class="iters">${r.iterations.map(it=>card(it,r)).join('')}</div>
+        </section>`;
+      }).join('');
+  }
+
+  /* ---------- controls ---------- */
+  const ctr=document.getElementById('controls');
+  const btn=document.createElement('button');
+  btn.className='chip'; btn.type='button';
+  let harness=false;
+  btn.setAttribute('aria-pressed','false');
+  btn.textContent='Harness tests';
+  btn.title='Scripted mock runs used to validate the agent itself — no LLM, not research results';
+  btn.onclick=()=>{harness=!harness;btn.setAttribute('aria-pressed',String(harness));renderRuns(harness);};
+  ctr.appendChild(btn);
+
+  const expand=document.createElement('button');
+  expand.className='chip'; expand.type='button'; expand.textContent='Expand all';
+  let open=false;
+  expand.onclick=()=>{
+    open=!open;
+    document.querySelectorAll('details.it').forEach(d=>d.open=open);
+    expand.textContent=open?'Collapse all':'Expand all';
+    expand.setAttribute('aria-pressed',String(open));
+  };
+  expand.setAttribute('aria-pressed','false');
+  ctr.appendChild(expand);
+
+  drawChart();
+  renderRuns(false);
+})();
+</script>

@@ -1,0 +1,13 @@
+{
+  "iteration": 2,
+  "hypothesis": null,
+  "file": null,
+  "model": null,
+  "loss": null,
+  "score_before": 0.6032194892565409,
+  "score_after": null,
+  "score_after_std": null,
+  "metrics": null,
+  "kept": false,
+  "error": "hypothesis proposal raised ValueError: Proposed change targets '`model.py`', which is not editable (allowed: ['data.py', 'model.py', 'train.py']). evaluate.py is frozen."
+}

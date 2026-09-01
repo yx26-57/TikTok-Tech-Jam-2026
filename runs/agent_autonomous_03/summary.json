@@ -1,0 +1,10 @@
+{
+  "iterations": 5,
+  "wallclock_seconds": 587.8455467224121,
+  "tokens_input": 39731,
+  "tokens_output": 22331,
+  "tokens_total": 62062,
+  "manual_interventions": 0,
+  "best_iteration": 2,
+  "best_valid_primary_score": 0.6042236089706421
+}

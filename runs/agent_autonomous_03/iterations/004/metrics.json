@@ -1,0 +1,28 @@
+{
+  "iteration": 4,
+  "hypothesis": "In DCN-v2 (`fm_dcn`), high-degree multiplicative cross interactions ($x_{l+1} = x_0 \\odot W_l x_l + x_l$) grow rapidly in variance relative to ReLU-bounded MLP representations, causing feature magnitude imbalance at the final fusion head. Adding LayerNormalization after embedding lookup and inside the deep MLP layers, along with restoring the explicit 2nd-order FM interaction scalar, will stabilize gradient updates, balance feature scales across cross and deep branches, and improve ranking performance.",
+  "file": "model.py",
+  "model": "fm_dcn",
+  "loss": "pointwise",
+  "score_before": 0.6042236089706421,
+  "score_after": 0.5999465783437093,
+  "score_after_std": 0.0005083633481359093,
+  "metrics": {
+    "primary": 0.5999465783437093,
+    "primary_std": 0.0005083633481359093,
+    "per_seed": {
+      "0": 0.6005176305770874,
+      "1": 0.5995433330535889,
+      "2": 0.5997787714004517
+    },
+    "valid": {
+      "GAUC": 0.6657934188842773,
+      "nDCG@5": 0.5352417826652527,
+      "primary": 0.6005176305770874,
+      "users": 22377,
+      "rows": 124909
+    }
+  },
+  "kept": false,
+  "error": null
+}

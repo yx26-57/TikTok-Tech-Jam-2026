@@ -1,0 +1,109 @@
+--- a/model.py
++++ b/model.py
+@@ -1,19 +1,16 @@
+ """Model definitions.
+ 
+ FM is the official baseline model (copied verbatim from the starter kit).
+-The agent adds/edits model classes here for architecture and loss changes.
++FMDeepFM adds a non-linear deep MLP interaction head over concatenated embeddings.
+ 
+ Contract: every class registered in MODEL_REGISTRY must implement
+     step(X, y) -> float loss           # one gradient step on a batch
+     predict(X, bs=200_000) -> ndarray  # scores for a batch of rows
+     state() / load_state(state)        # for checkpointing the best epoch
+-so pipeline/train.py's generic training loop works unmodified for any
+-pointwise model. A genuinely different training paradigm (pairwise/
+-listwise loss, which needs per-user grouped batches rather than i.i.d.
+-rows) will also need train.py's loop edited — that's expected and fine,
+-train.py is agent-editable too.
+ """
+ import numpy as np
++import torch
++import torch.nn as nn
+ 
+ 
+ def sigmoid(x):
+@@ -68,4 +65,82 @@
+         self.V, self.W, self.b = state
+ 
+ 
+-MODEL_REGISTRY = {"fm": FM}
++class DeepFMModule(nn.Module):
++    def __init__(self, dim, num_fields=5, k=16, hidden_dims=(64, 32), dropout=0.1):
++        super().__init__()
++        self.num_fields = num_fields
++        self.k = k
++        self.w_0 = nn.Parameter(torch.zeros(1))
++        self.w = nn.Embedding(dim, 1)
++        self.v = nn.Embedding(dim, k)
++
++        nn.init.normal_(self.v.weight, std=0.01)
++        nn.init.zeros_(self.w.weight)
++
++        in_dim = num_fields * k
++        layers = []
++        for h in hidden_dims:
++            layers.append(nn.Linear(in_dim, h))
++            layers.append(nn.ReLU())
++            if dropout > 0:
++                layers.append(nn.Dropout(dropout))
++            in_dim = h
++        layers.append(nn.Linear(in_dim, 1))
++        self.deep = nn.Sequential(*layers)
++
++    def forward(self, x):
++        # x: (B, F)
++        linear_out = self.w_0 + self.w(x).squeeze(-1).sum(dim=1)
++        emb = self.v(x)  # (B, F, k)
++        sum_emb = emb.sum(dim=1)
++        sum_sq_emb = (emb ** 2).sum(dim=1)
++        sq_sum_emb = sum_emb ** 2
++        fm_out = 0.5 * (sq_sum_emb - sum_sq_emb).sum(dim=1)
++
++        deep_in = emb.view(x.size(0), -1)
++        deep_out = self.deep(deep_in).squeeze(-1)
++
++        return linear_out + fm_out + deep_out
++
++
++class FMDeepFM:
++    def __init__(self, dim, k=16, lr=0.001, l2=1e-6, seed=0):
++        torch.manual_seed(seed)
++        np.random.seed(seed)
++        self.net = DeepFMModule(dim, num_fields=5, k=k)
++        self.optimizer = torch.optim.Adam(self.net.parameters(), lr=lr, weight_decay=l2)
++        self.criterion = nn.BCEWithLogitsLoss()
++
++    def step(self, X, y):
++        self.net.train()
++        X_t = torch.tensor(X, dtype=torch.long)
++        y_t = torch.tensor(y, dtype=torch.float32)
++
++        self.optimizer.zero_grad()
++        logits = self.net(X_t)
++        loss = self.criterion(logits, y_t)
++        loss.backward()
++        self.optimizer.step()
++        return loss.item()
++
++    def predict(self, X, bs=200_000):
++        self.net.eval()
++        preds = []
++        with torch.no_grad():
++            for i in range(0, len(X), bs):
++                X_t = torch.tensor(X[i:i + bs], dtype=torch.long)
++                logits = self.net(X_t)
++                preds.append(logits.cpu().numpy())
++        return np.concatenate(preds)
++
++    def state(self):
++        return {k: v.cpu().clone() for k, v in self.net.state_dict().items()}
++
++    def load_state(self, state):
++        self.net.load_state_dict(state)
++
++
++MODEL_REGISTRY = {
++    "fm": FM,
++    "fm_deep": FMDeepFM,
++}

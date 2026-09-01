@@ -1,0 +1,342 @@
+--- runs/agent_run_01/iterations/005/pipeline_snapshot/model.py	2026-08-28 14:40:02.495035617 +0000
++++ pipeline/model.py	2026-08-28 14:53:33.305903551 +0000
+@@ -191,4 +191,186 @@
+                                + (1 - y_main) * np.log(1 - sigmoid(z_main) + 1e-9)))
+ 
+ 
+-MODEL_REGISTRY = {"fm": FM, "fm_mtl": FMMultiTask}
++def _attention(V, X, hist_table, pad_id):
++    """Shared forward half of the target-attention mechanism (used by both
++    FMAttn and FMAttnMTL below, so the math has exactly one implementation).
++    Returns everything the matching _attention_grad() call needs."""
++    hist_ids = hist_table[X[:, 0]]                          # (B,H)
++    mask = hist_ids != pad_id                                 # (B,H)
++    e = V[X[:, 2]]                                            # (B,k) candidate author
++    Hh = V[hist_ids]                                          # (B,H,k)
++    s = np.einsum('bk,bhk->bh', e, Hh).astype(np.float32)
++    s = np.where(mask, s, -1e9).astype(np.float32)
++    smax = s.max(1, keepdims=True)
++    exps = np.exp(s - smax) * mask
++    alpha = (exps / (exps.sum(1, keepdims=True) + 1e-9)).astype(np.float32)
++    s_clean = np.where(mask, s, 0.0).astype(np.float32)
++    extra = np.einsum('bh,bh->b', alpha, s_clean).astype(np.float32)
++    return extra, e, Hh, alpha, s_clean, hist_ids
++
++
++def _attention_grad(V, X, e, Hh, alpha, s_clean, extra, hist_ids, g):
++    """gV contribution (same shape as V) for the attention term, given
++    g = dL/d(extra) per row (same scalar as dL/d(z_main), since z_main =
++    z_fm + extra — see FMAttn's docstring for the derivation of d(extra)/de
++    and d(extra)/dh_j)."""
++    u = np.einsum('bh,bhk->bk', alpha, Hh)
++    w = np.einsum('bh,bhk->bk', alpha * s_clean, Hh)
++    de = u * (1.0 - extra)[:, None] + w
++    gV = np.zeros_like(V)
++    np.add.at(gV, X[:, 2], g[:, None] * de)
++    coeff = alpha * (s_clean - extra[:, None] + 1.0)          # 0 wherever alpha is 0 (padding)
++    dh = coeff[:, :, None] * e[:, None, :]
++    np.add.at(gV, hist_ids.reshape(-1), (g[:, None, None] * dh).reshape(-1, V.shape[1]))
++    return gV
++
++
++class FMAttn(FM):
++    """FM + target-attention over the user's recent author-id history —
++    organizer's #2-ranked unexplored direction ("用户历史序列...DIN/SIM 那
++    一类的兴趣建模是完全空白的方向"), scoped down to something numpy-only
++    and verifiable in a hackathon timebox rather than a full DIN/SIM stack.
++
++    Candidate author embedding e = V[author_id] attends over the row's
++    user's history embeddings H_j = V[hist_author_id_j] (self.hist_table,
++    built once from train data by train.py's build_history_table — a
++    (dim+1, hist_len) lookup array indexed directly by encoded user_id,
++    padded with self.pad_id = the original dim, a reserved always-zero row
++    appended to V/W by using dim+1 as the constructor's dim).
++
++    extra = sum_j alpha_j * s_j, where s_j = e . H_j (attention score) and
++    alpha = softmax(s) over the user's real (non-pad) history entries. This
++    is algebraically the softmax-weighted average of the candidate's
++    similarity to each history item — i.e. "how much does this candidate
++    look like something this user already engaged with", using the SAME
++    embedding table as key/value/query (DIN-style embedding sharing) rather
++    than a separate value transform. z_total = z_fm + extra; step() and
++    predict() are both overridden (not just one) since the forward pass
++    changed and the inherited step()'s gradient would otherwise silently
++    stop matching what predict() actually scores.
++
++    KNOWN SIMPLIFICATION (documented, not hidden): self.hist_table is built
++    from ALL of a user's train rows with no causal/leave-one-out masking,
++    so a train row's own author can appear in its own attention history.
++    This is harmless for what's actually graded (valid/test rows only see
++    TRAIN history, which strictly precedes them in time — no leakage into
++    the reported metric), but may make TRAIN-row gradients mildly
++    optimistic. Flagged rather than fixed given the time cost of building
++    a proper per-row leave-one-out index.
++    """
++
++    def __init__(self, dim, k=16, lr=0.001, l2=1e-6, seed=0, hist_len=20):
++        self.pad_id = dim
++        super().__init__(dim + 1, k=k, lr=lr, l2=l2, seed=seed)
++        self.hist_len = hist_len
++        self.hist_table = np.full((dim + 1, hist_len), dim, dtype=np.int64)
++
++    def set_history(self, hist_table):
++        self.hist_table = hist_table
++
++    def _attn(self, X):
++        return _attention(self.V, X, self.hist_table, self.pad_id)
++
++    def step(self, X, y):
++        B = len(y)
++        z_fm, E, S = self.logits(X)
++        extra, e, Hh, alpha, s_clean, hist_ids = self._attn(X)
++        z = z_fm + extra
++        g = ((sigmoid(z) - y) / B).astype(np.float32)
++
++        gV = np.zeros_like(self.V); gW = np.zeros_like(self.W)
++        np.add.at(gW, X, g[:, None])
++        np.add.at(gV, X, g[:, None, None] * (S[:, None, :] - E))   # base FM part (all 5 fields, inc. author)
++        gV += _attention_grad(self.V, X, e, Hh, alpha, s_clean, extra, hist_ids, g)
++
++        self._adam_update(gV, gW, bias_grad=g.sum())
++        return float(-np.mean(y * np.log(sigmoid(z) + 1e-9) + (1 - y) * np.log(1 - sigmoid(z) + 1e-9)))
++
++    def predict(self, X, bs=200_000):
++        out = []
++        for i in range(0, len(X), bs):
++            Xb = X[i:i + bs]
++            z_fm, _, _ = self.logits(Xb)
++            extra, *_ = self._attn(Xb)
++            out.append(z_fm + extra)
++        return np.concatenate(out)
++
++
++class FMAttnMTL(FM):
++    """FMAttn + FMMultiTask combined: both individually beat the pointwise
++    FM baseline (iteration 3: multi-task 0.6018; iteration 6: attention
++    0.6017) but neither beat the OTHER's gain, so this iteration tests
++    whether their gains are complementary (different mechanisms — denser
++    aux-signal regularization of V vs. a candidate-dependent history
++    interaction term — plausibly additive) rather than redundant.
++
++    Shared V/dim+1-padding/hist_table from FMAttn; shared Wa/ba/aux_weight
++    aux head from FMMultiTask. The attention extra term is added to the
++    MAIN task logits only (z_main = z_fm_main + extra); the aux (is_click)
++    head stays plain pointwise on the shared V, unchanged from FMMultiTask
++    — one new mechanism (attention) layered on the previously-validated
++    one (multi-task), not two new mechanisms at once, consistent with this
++    run's "one hypothesis per iteration" discipline even though the
++    hypothesis itself is a combination of two earlier ones.
++    """
++
++    def __init__(self, dim, k=16, lr=0.001, l2=1e-6, seed=0, hist_len=20, aux_weight=0.3):
++        self.pad_id = dim
++        super().__init__(dim + 1, k=k, lr=lr, l2=l2, seed=seed)
++        self.hist_len = hist_len
++        self.hist_table = np.full((dim + 1, hist_len), dim, dtype=np.int64)
++        self.Wa = np.zeros(dim + 1, dtype=np.float32)
++        self.ba = np.float32(0.0)
++        self.mWa = np.zeros_like(self.Wa); self.vWa = np.zeros_like(self.Wa)
++        self.t_aux = 0
++        self.aux_weight = aux_weight
++
++    def set_history(self, hist_table):
++        self.hist_table = hist_table
++
++    def _attn(self, X):
++        return _attention(self.V, X, self.hist_table, self.pad_id)
++
++    def step_attn_multitask(self, X, y_main, y_aux):
++        B = len(y_main)
++        E = self.V[X]; S = E.sum(1)
++        inter = 0.5 * ((S ** 2).sum(1) - (E ** 2).sum((1, 2)))
++        z_main_fm = self.b + self.W[X].sum(1) + inter
++        z_aux = self.ba + self.Wa[X].sum(1) + inter
++        extra, e, Hh, alpha, s_clean, hist_ids = self._attn(X)
++        z_main = z_main_fm + extra
++
++        g_main = ((sigmoid(z_main) - y_main) / B).astype(np.float32)
++        g_aux = (((sigmoid(z_aux) - y_aux) / B) * self.aux_weight).astype(np.float32)
++
++        gV = np.zeros_like(self.V); gW = np.zeros_like(self.W); gWa = np.zeros_like(self.Wa)
++        np.add.at(gW, X, g_main[:, None])
++        np.add.at(gWa, X, g_aux[:, None])
++        np.add.at(gV, X, g_main[:, None, None] * (S[:, None, :] - E))
++        np.add.at(gV, X, g_aux[:, None, None] * (S[:, None, :] - E))
++        gV += _attention_grad(self.V, X, e, Hh, alpha, s_clean, extra, hist_ids, g_main)
++
++        self._adam_update(gV, gW, bias_grad=g_main.sum())
++
++        gWa = gWa + self.l2 * self.Wa
++        self.t_aux += 1
++        b1, b2, eps = 0.9, 0.999, 1e-8
++        self.mWa *= b1; self.mWa += (1 - b1) * gWa
++        self.vWa *= b2; self.vWa += (1 - b2) * (gWa * gWa)
++        self.Wa -= self.lr * (self.mWa / (1 - b1 ** self.t_aux)) / (np.sqrt(self.vWa / (1 - b2 ** self.t_aux)) + eps)
++        self.ba -= self.lr * g_aux.sum()
++
++        return float(-np.mean(y_main * np.log(sigmoid(z_main) + 1e-9)
++                               + (1 - y_main) * np.log(1 - sigmoid(z_main) + 1e-9)))
++
++    def predict(self, X, bs=200_000):
++        out = []
++        for i in range(0, len(X), bs):
++            Xb = X[i:i + bs]
++            z_fm, _, _ = self.logits(Xb)
++            extra, *_ = self._attn(Xb)
++            out.append(z_fm + extra)
++        return np.concatenate(out)
++
++
++MODEL_REGISTRY = {"fm": FM, "fm_mtl": FMMultiTask, "fm_attn": FMAttn, "fm_attn_mtl": FMAttnMTL}
+--- runs/agent_run_01/iterations/005/pipeline_snapshot/train.py	2026-08-28 14:40:02.495075105 +0000
++++ pipeline/train.py	2026-08-28 14:55:19.593901120 +0000
+@@ -224,6 +224,65 @@
+     return m, evaluate(uva, yva, m.predict(Xva)), dim
+ 
+ 
++def build_history_table(user_col, author_col, dim, hist_len=20):
++    """(dim+1, hist_len) int64 lookup table, indexed directly by encoded
++    user_id, of that user's most recent (by row order, a file/date-order
++    proxy) up-to-hist_len train-row author_ids, right-padded with pad_id
++    = dim (a reserved row FMAttn appends to V/W and never trains — see
++    FMAttn's docstring). Built once from TRAIN rows only; used unmodified
++    to score valid/test rows too, which is fine since train precedes both
++    in time (no leakage into what's actually graded — see FMAttn
++    docstring for the one documented simplification this does carry)."""
++    pad_id = dim
++    by_user = collections.defaultdict(list)
++    for u, a in zip(user_col.tolist(), author_col.tolist()):
++        by_user[u].append(a)
++    table = np.full((dim + 1, hist_len), pad_id, dtype=np.int64)
++    for u, lst in by_user.items():
++        recent = lst[-hist_len:]
++        table[u, :len(recent)] = recent
++    return table
++
++
++def train_attn(splits, model_name="fm_attn", epochs=40, bs=8192, patience=4, seed=0,
++                model_kwargs=None, verbose=True):
++    """Same early-stopping/checkpointing shape as train(), but the model is
++    FMAttn: the base FM step()/predict() are both overridden to add a
++    target-attention term over the user's recent-author history (built
++    once here via build_history_table, then handed to the model with
++    set_history() — the model itself has no idea how the table was built,
++    it just indexes it by encoded user_id each forward pass)."""
++    model_kwargs = dict(model_kwargs or {})
++    hist_len = model_kwargs.pop('hist_len', 20)
++    enc, dim = encode(splits)
++    Xtr, ytr, _ = enc['train']
++    Xva, yva, uva = enc['valid']
++    hist_table = build_history_table(Xtr[:, 0], Xtr[:, 2], dim, hist_len=hist_len)
++    m = MODEL_REGISTRY[model_name](dim, seed=seed, hist_len=hist_len, **model_kwargs)
++    m.set_history(hist_table)
++    rng = np.random.default_rng(seed)
++    best, best_state, bad = -1.0, None, 0
++    for ep in range(1, epochs + 1):
++        idx = rng.permutation(len(ytr)); t0 = time.time()
++        losses = [m.step(Xtr[idx[i:i + bs]], ytr[idx[i:i + bs]]) for i in range(0, len(idx), bs)]
++        va = evaluate(uva, yva, m.predict(Xva))
++        if verbose:
++            print(f"  epoch {ep:2d} | loss {np.mean(losses):.4f} | valid GAUC {va['GAUC']:.4f} "
++                  f"nDCG@5 {va['nDCG@5']:.4f} primary {va['primary']:.4f} | {time.time()-t0:.1f}s",
++                  file=sys.stderr)
++        if va['primary'] > best + 1e-5:
++            best, bad = va['primary'], 0
++            best_state = m.state()
++        else:
++            bad += 1
++            if bad >= patience:
++                if verbose:
++                    print(f"  early stop at epoch {ep}", file=sys.stderr)
++                break
++    m.load_state(best_state)
++    return m, evaluate(uva, yva, m.predict(Xva)), dim
++
++
+ def train_multitask(splits, model_name="fm_mtl", epochs=40, bs=8192, patience=4, seed=0,
+                      model_kwargs=None, verbose=True):
+     """Same early-stopping/checkpointing shape as train(), but each step
+@@ -262,14 +321,58 @@
+     return m, evaluate(uva, yva, m.predict(Xva)), dim
+ 
+ 
++def train_attn_multitask(splits, model_name="fm_attn_mtl", epochs=40, bs=8192, patience=4, seed=0,
++                          model_kwargs=None, verbose=True):
++    """Combines train_attn() and train_multitask(): FMAttnMTL jointly trains
++    main (long_view, + attention over history) and auxiliary (is_click,
++    plain pointwise) heads on shared V. Validation still scored on the main
++    task only, same as every other train_*()."""
++    from data import encode_aux
++    model_kwargs = dict(model_kwargs or {})
++    hist_len = model_kwargs.pop('hist_len', 20)
++    enc, dim = encode(splits)
++    Xtr, ytr, _ = enc['train']
++    Xva, yva, uva = enc['valid']
++    aux_tr = encode_aux(splits)['train']
++    hist_table = build_history_table(Xtr[:, 0], Xtr[:, 2], dim, hist_len=hist_len)
++    m = MODEL_REGISTRY[model_name](dim, seed=seed, hist_len=hist_len, **model_kwargs)
++    m.set_history(hist_table)
++    rng = np.random.default_rng(seed)
++    best, best_state, bad = -1.0, None, 0
++    for ep in range(1, epochs + 1):
++        idx = rng.permutation(len(ytr)); t0 = time.time()
++        losses = [m.step_attn_multitask(Xtr[idx[i:i + bs]], ytr[idx[i:i + bs]], aux_tr[idx[i:i + bs]])
++                  for i in range(0, len(idx), bs)]
++        va = evaluate(uva, yva, m.predict(Xva))
++        if verbose:
++            print(f"  epoch {ep:2d} | main loss {np.mean(losses):.4f} | valid GAUC {va['GAUC']:.4f} "
++                  f"nDCG@5 {va['nDCG@5']:.4f} primary {va['primary']:.4f} | {time.time()-t0:.1f}s",
++                  file=sys.stderr)
++        if va['primary'] > best + 1e-5:
++            best, bad = va['primary'], 0
++            best_state = m.state()
++        else:
++            bad += 1
++            if bad >= patience:
++                if verbose:
++                    print(f"  early stop at epoch {ep}", file=sys.stderr)
++                break
++    m.load_state(best_state)
++    return m, evaluate(uva, yva, m.predict(Xva)), dim
++
++
+ if __name__ == '__main__':
+     ap = argparse.ArgumentParser()
+     ap.add_argument('--data_dir', default='./KuaiRand-Pure/data')
+     ap.add_argument('--model', default='fm')
+-    ap.add_argument('--loss', default='pointwise', choices=['pointwise', 'bpr', 'multitask', 'listwise'],
++    ap.add_argument('--loss', default='pointwise',
++                     choices=['pointwise', 'bpr', 'multitask', 'listwise', 'attn', 'attn_multitask'],
+                      help='pointwise logloss (official baseline), pairwise BPR ranking loss, '
+-                          'multi-task (long_view + is_click, shared embeddings), or listwise '
+-                          '(per-user softmax cross-entropy)')
++                          'multi-task (long_view + is_click, shared embeddings), listwise '
++                          '(per-user softmax cross-entropy), attn (target-attention over '
++                          "user's recent author history), or attn_multitask (both combined)")
++    ap.add_argument('--hist_len', type=int, default=None,
++                     help='attn only: max history length per user, default 20')
+     ap.add_argument('--epochs', type=int, default=40)
+     ap.add_argument('--seed', type=int, default=0)
+     ap.add_argument('--lr', type=float, default=None, help='overrides FM default (0.001) if set')
+@@ -292,13 +395,20 @@
+         model_kwargs['l2'] = a.l2
+     if a.aux_weight is not None:
+         model_kwargs['aux_weight'] = a.aux_weight
++    if a.hist_len is not None:
++        model_kwargs['hist_len'] = a.hist_len
+ 
+     model_name = a.model
+     if a.loss == 'multitask' and model_name == 'fm':
+         model_name = 'fm_mtl'  # 'fm' has no step_multitask; auto-switch unless user overrode --model
++    if a.loss == 'attn' and model_name == 'fm':
++        model_name = 'fm_attn'  # 'fm' has no set_history/attention step; auto-switch unless overridden
++    if a.loss == 'attn_multitask' and model_name == 'fm':
++        model_name = 'fm_attn_mtl'
+ 
+     train_fn = {'bpr': train_bpr, 'multitask': train_multitask,
+-                'listwise': train_listwise}.get(a.loss, train)
++                'listwise': train_listwise, 'attn': train_attn,
++                'attn_multitask': train_attn_multitask}.get(a.loss, train)
+     m, valid_metrics, dim = train_fn(splits, model_name=model_name, epochs=a.epochs, seed=a.seed,
+                                       model_kwargs=model_kwargs)
+ 

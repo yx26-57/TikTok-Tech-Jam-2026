@@ -1,0 +1,13 @@
+{
+  "iteration": 0,
+  "hypothesis": "(baseline reproduction, unmodified starter kit)",
+  "file": null,
+  "score_before": null,
+  "score_after": 0.6014695167541504,
+  "metrics": {
+    "valid": {"GAUC": 0.6671333909034729, "nDCG@5": 0.5358057022094727, "primary": 0.6014695167541504, "users": 22377, "rows": 124909},
+    "primary": 0.6014695167541504
+  },
+  "kept": true,
+  "error": null
+}

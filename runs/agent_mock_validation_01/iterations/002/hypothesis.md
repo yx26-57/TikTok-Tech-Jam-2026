@@ -1,0 +1,1 @@
+[MOCK-REPLAY / deliberate no-op] Reformats a comment in data.py without changing any data-processing logic, evaluated against the current best model (fm_deep). This entry exists to validate that the harness's multi-seed accept/reject rule correctly REJECTS a proposal that produces no real change (score delta ~0), rather than only ever testing the accept path.

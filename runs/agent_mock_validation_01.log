@@ -1,0 +1,13 @@
+Iteration 0: reproducing official baseline across 3 seeds...
+  baseline valid primary (mean of 3 seeds) = 0.6014 (std 0.0003, GAUC 0.6671, nDCG@5 0.5358)
+Converged after 51 iterations: max_iterations_reached (attempted, not all scored)
+{
+  "iterations": 51,
+  "wallclock_seconds": 571.7369956970215,
+  "tokens_input": 0,
+  "tokens_output": 0,
+  "tokens_total": 0,
+  "manual_interventions": 0,
+  "best_iteration": 1,
+  "best_valid_primary_score": 0.6032194892565409
+}

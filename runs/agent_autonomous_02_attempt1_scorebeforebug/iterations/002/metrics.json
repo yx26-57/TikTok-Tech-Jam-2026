@@ -1,0 +1,28 @@
+{
+  "iteration": 2,
+  "hypothesis": "Extend the DeepFM architecture into a Product-based Neural Network (PNN) variant by feeding explicit 2nd-order Hadamard pairwise interaction vectors ($E_i \\odot E_j$ for all 10 field pairs) alongside the raw field embeddings into the deep MLP head with BatchNorm. This builds directly on Iteration 1's finding that non-linear interaction modeling delivers significant gains, providing the deep network with explicit non-linear feature cross signals.",
+  "file": "model.py",
+  "model": "fm_deep",
+  "loss": "pointwise",
+  "score_before": 0.6039401491483053,
+  "score_after": 0.6000248591105143,
+  "score_after_std": 0.00044907733233083466,
+  "metrics": {
+    "primary": 0.6000248591105143,
+    "primary_std": 0.00044907733233083466,
+    "per_seed": {
+      "0": 0.6004904508590698,
+      "1": 0.5999897718429565,
+      "2": 0.5995943546295166
+    },
+    "valid": {
+      "GAUC": 0.6664199829101562,
+      "nDCG@5": 0.5345609188079834,
+      "primary": 0.6004904508590698,
+      "users": 22377,
+      "rows": 124909
+    }
+  },
+  "kept": false,
+  "error": null
+}

@@ -1,0 +1,28 @@
+--- /home/claude/mle-agent/runs/agent_run_01/iterations/001/pipeline_snapshot/train.py	2026-08-28 10:53:01.053263915 +0000
++++ /home/claude/mle-agent/runs/agent_run_01/iterations/002/pipeline_snapshot/train.py	2026-08-28 10:57:47.341933633 +0000
+@@ -147,6 +147,8 @@
+                      help='pointwise logloss (official baseline) or pairwise BPR ranking loss')
+     ap.add_argument('--epochs', type=int, default=40)
+     ap.add_argument('--seed', type=int, default=0)
++    ap.add_argument('--lr', type=float, default=None, help='overrides FM default (0.001) if set')
++    ap.add_argument('--l2', type=float, default=None, help='overrides FM default (1e-6) if set')
+     ap.add_argument('--save_checkpoint', default=None,
+                      help='path to pickle the winning model state + config, '
+                           'for pipeline/submit.py to load later')
+@@ -156,8 +158,15 @@
+     splits = load(a.data_dir)
+     print({k: len(v) for k, v in splits.items()}, file=sys.stderr)
+ 
++    model_kwargs = {}
++    if a.lr is not None:
++        model_kwargs['lr'] = a.lr
++    if a.l2 is not None:
++        model_kwargs['l2'] = a.l2
++
+     train_fn = train_bpr if a.loss == 'bpr' else train
+-    m, valid_metrics, dim = train_fn(splits, model_name=a.model, epochs=a.epochs, seed=a.seed)
++    m, valid_metrics, dim = train_fn(splits, model_name=a.model, epochs=a.epochs, seed=a.seed,
++                                      model_kwargs=model_kwargs)
+ 
+     if a.save_checkpoint:
+         with open(a.save_checkpoint, 'wb') as fh:

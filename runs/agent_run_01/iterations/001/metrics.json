@@ -1,0 +1,13 @@
+{
+  "iteration": 1,
+  "hypothesis": "Switch to pairwise BPR loss (see hypothesis.md) — organizer's #1-ranked unexplored direction.",
+  "files": ["model.py", "train.py"],
+  "score_before": 0.6014695167541504,
+  "score_after": 0.5979052782058716,
+  "metrics": {
+    "valid": {"GAUC": 0.6618723273277283, "nDCG@5": 0.5339382886886597, "primary": 0.5979052782058716, "users": 22377, "rows": 124909}
+  },
+  "kept": false,
+  "note": "BPR training/eval code retained in pipeline (regression-tested harmless to the default pointwise path); pointwise stays the live best config.",
+  "error": null
+}

@@ -1,0 +1,9 @@
+{
+  "multi_seed_check": {
+    "baseline_pointwise":     {"seed0": 0.6014695167541504, "seed1": 0.6017608642578125, "seed2": 0.6010903120040894, "mean": 0.60144, "std": 0.00034},
+    "multitask_iter3":        {"seed0": 0.601820707321167,  "seed1": 0.6008338928222656, "seed2": 0.6013476848602295, "mean": 0.60133, "std": 0.00049},
+    "attn_multitask_iter7":   {"seed0": 0.6021144390106201, "seed1": 0.6010301113128662, "seed2": 0.6013054847717285, "mean": 0.60148, "std": 0.00056}
+  },
+  "conclusion": "no config's 3-seed mean is distinguishable from baseline's 3-seed mean; all differences are smaller than the configs' own seed std and the organizer's published 0.0008 baseline std",
+  "current_best_after_this_iteration": "baseline (iteration 0) -- reverting single-seed 'kept' calls on iterations 3 and 7"
+}

@@ -1,0 +1,28 @@
+{
+  "iteration": 3,
+  "hypothesis": "Extend the validated non-linear interaction approach by introducing a Deep & Cross Network (DCN) module (`FMDCN`). Standard MLPs struggle to efficiently compute explicit polynomial feature crosses, whereas DCN's cross network explicitly computes degree-$L$ bounded feature interactions $x_{l+1} = x_0 (w_l^T x_l) + b_l + x_l$ alongside a LayerNorm-regularized deep MLP head.",
+  "file": "model.py",
+  "model": "fm_dcn",
+  "loss": "pointwise",
+  "score_before": 0.6000248591105143,
+  "score_after": 0.602789560953776,
+  "score_after_std": 0.0001595123789679271,
+  "metrics": {
+    "primary": 0.602789560953776,
+    "primary_std": 0.0001595123789679271,
+    "per_seed": {
+      "0": 0.6029413938522339,
+      "1": 0.6028039455413818,
+      "2": 0.6026233434677124
+    },
+    "valid": {
+      "GAUC": 0.6692637801170349,
+      "nDCG@5": 0.5366189479827881,
+      "primary": 0.6029413938522339,
+      "users": 22377,
+      "rows": 124909
+    }
+  },
+  "kept": true,
+  "error": null
+}

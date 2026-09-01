@@ -1,0 +1,105 @@
+--- a/model.py
++++ b/model.py
+@@ -2,6 +2,7 @@
+ 
+ FM is the official baseline model (copied verbatim from the starter kit).
+ FMDeepFM adds a non-linear deep MLP interaction head over concatenated embeddings.
++FMXDeepFM adds explicit pairwise dot-product interaction features into the deep MLP head.
+ 
+ Contract: every class registered in MODEL_REGISTRY must implement
+     step(X, y) -> float loss           # one gradient step on a batch
+@@ -140,7 +141,94 @@
+         self.net.load_state_dict(state)
+ 
+ 
++class ExplicitCrossDeepFMModule(nn.Module):
++    def __init__(self, dim, num_fields=5, k=16, hidden_dims=(64, 32), dropout=0.1):
++        super().__init__()
++        self.num_fields = num_fields
++        self.k = k
++        self.w_0 = nn.Parameter(torch.zeros(1))
++        self.w = nn.Embedding(dim, 1)
++        self.v = nn.Embedding(dim, k)
++
++        nn.init.normal_(self.v.weight, std=0.01)
++        nn.init.zeros_(self.w.weight)
++
++        num_pairs = (num_fields * (num_fields - 1)) // 2
++        in_dim = num_fields * k + num_pairs
++
++        layers = []
++        for h in hidden_dims:
++            layers.append(nn.Linear(in_dim, h))
++            layers.append(nn.ReLU())
++            if dropout > 0:
++                layers.append(nn.Dropout(dropout))
++            in_dim = h
++        layers.append(nn.Linear(in_dim, 1))
++        self.deep = nn.Sequential(*layers)
++
++        # Pre-compute upper triangular indices for pairwise dot products
++        r, c = torch.triu_indices(num_fields, num_fields, offset=1)
++        self.register_buffer("row_idx", r)
++        self.register_buffer("col_idx", c)
++
++    def forward(self, x):
++        linear_out = self.w_0 + self.w(x).squeeze(-1).sum(dim=1)
++        emb = self.v(x)  # (B, F, k)
++        sum_emb = emb.sum(dim=1)
++        sum_sq_emb = (emb ** 2).sum(dim=1)
++        sq_sum_emb = sum_emb ** 2
++        fm_out = 0.5 * (sq_sum_emb - sum_sq_emb).sum(dim=1)
++
++        # Pairwise dot products: (B, num_pairs)
++        v_i = emb[:, self.row_idx, :]  # (B, num_pairs, k)
++        v_j = emb[:, self.col_idx, :]  # (B, num_pairs, k)
++        pairwise_dots = (v_i * v_j).sum(dim=-1)  # (B, num_pairs)
++
++        deep_in = torch.cat([emb.view(x.size(0), -1), pairwise_dots], dim=-1)
++        deep_out = self.deep(deep_in).squeeze(-1)
++
++        return linear_out + fm_out + deep_out
++
++
++class FMXDeepFM:
++    def __init__(self, dim, k=16, lr=0.001, l2=1e-6, seed=0):
++        torch.manual_seed(seed)
++        np.random.seed(seed)
++        self.net = ExplicitCrossDeepFMModule(dim, num_fields=5, k=k)
++        self.optimizer = torch.optim.Adam(self.net.parameters(), lr=lr, weight_decay=l2)
++        self.criterion = nn.BCEWithLogitsLoss()
++
++    def step(self, X, y):
++        self.net.train()
++        X_t = torch.tensor(X, dtype=torch.long)
++        y_t = torch.tensor(y, dtype=torch.float32)
++
++        self.optimizer.zero_grad()
++        logits = self.net(X_t)
++        loss = self.criterion(logits, y_t)
++        loss.backward()
++        self.optimizer.step()
++        return loss.item()
++
++    def predict(self, X, bs=200_000):
++        self.net.eval()
++        preds = []
++        with torch.no_grad():
++            for i in range(0, len(X), bs):
++                X_t = torch.tensor(X[i:i + bs], dtype=torch.long)
++                logits = self.net(X_t)
++                preds.append(logits.cpu().numpy())
++        return np.concatenate(preds)
++
++    def state(self):
++        return {k: v.cpu().clone() for k, v in self.net.state_dict().items()}
++
++    def load_state(self, state):
++        self.net.load_state_dict(state)
++
++
+ MODEL_REGISTRY = {
+     "fm": FM,
+     "fm_deep": FMDeepFM,
++    "fm_xdeep": FMXDeepFM,
+ }

@@ -1,0 +1,14 @@
+Iteration 0: reproducing official baseline across 3 seeds...
+  baseline valid primary (mean of 3 seeds) = 0.6014 (std 0.0003, GAUC 0.6671, nDCG@5 0.5358)
+Direct use of automatic function calling (AFC) in Models.generate_content is not recommended. Instead, we recommend to use AFC in Chat.send_message. Similarly, direct use of AFC in Models.generate_content_stream is not recommended. Instead, we recommend to use AFC in Chat.send_message_stream.
+Converged after 5 iterations: score_plateaued
+{
+  "iterations": 5,
+  "wallclock_seconds": 587.8455467224121,
+  "tokens_input": 39731,
+  "tokens_output": 22331,
+  "tokens_total": 62062,
+  "manual_interventions": 0,
+  "best_iteration": 2,
+  "best_valid_primary_score": 0.6042236089706421
+}

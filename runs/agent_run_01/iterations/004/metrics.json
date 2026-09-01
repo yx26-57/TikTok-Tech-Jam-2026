@@ -1,0 +1,18 @@
+{
+  "iteration": 4,
+  "hypothesis": "Sweep aux_weight in {0.1, 0.5, 1.0} to check whether iteration 3's default 0.3 was near-optimal.",
+  "files": [],
+  "score_before": 0.601820707321167,
+  "score_after": 0.601820707321167,
+  "metrics": {
+    "sweep": {
+      "aux_weight_0.1": 0.6016846895217896,
+      "aux_weight_0.3_iter3": 0.601820707321167,
+      "aux_weight_0.5": 0.601615846157074,
+      "aux_weight_1.0": 0.6009536385536194
+    }
+  },
+  "kept": false,
+  "note": "Confirms aux_weight=0.3 (iteration 3) as near-optimal in this range; no new best found. Current best config unchanged.",
+  "error": null
+}

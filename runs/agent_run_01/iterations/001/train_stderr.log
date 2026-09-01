@@ -1,0 +1,10 @@
+loading /home/claude/mle-agent/starter_kit/KuaiRand-Pure/data ...
+{'train': 1141112, 'valid': 124909, 'test': 170588}
+  BPR-eligible users: 24290 (of 26210 train users)
+  epoch  1 | bpr loss 0.6142 | valid GAUC 0.6601 nDCG@5 0.5329 primary 0.5965 | 6.2s
+  epoch  2 | bpr loss 0.5203 | valid GAUC 0.6619 nDCG@5 0.5339 primary 0.5979 | 5.8s
+  epoch  3 | bpr loss 0.4826 | valid GAUC 0.6605 nDCG@5 0.5330 primary 0.5968 | 6.1s
+  epoch  4 | bpr loss 0.4447 | valid GAUC 0.6568 nDCG@5 0.5306 primary 0.5937 | 6.1s
+  epoch  5 | bpr loss 0.4088 | valid GAUC 0.6525 nDCG@5 0.5286 primary 0.5905 | 5.9s
+  epoch  6 | bpr loss 0.3764 | valid GAUC 0.6486 nDCG@5 0.5277 primary 0.5881 | 6.3s
+  early stop at epoch 6

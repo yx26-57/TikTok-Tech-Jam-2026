@@ -1,0 +1,14 @@
+loading ../starter_kit/KuaiRand-Pure/data ...
+{'train': 1141112, 'valid': 124909, 'test': 170588}
+  listwise-eligible users: 24629 (of 26210 train users)
+  epoch  1 | listwise loss 2.9340 | valid GAUC 0.6566 nDCG@5 0.5305 primary 0.5936 | 2.7s
+  epoch  2 | listwise loss 2.8544 | valid GAUC 0.6617 nDCG@5 0.5337 primary 0.5977 | 2.3s
+  epoch  3 | listwise loss 2.8281 | valid GAUC 0.6597 nDCG@5 0.5328 primary 0.5962 | 2.2s
+  epoch  4 | listwise loss 2.8222 | valid GAUC 0.6612 nDCG@5 0.5334 primary 0.5973 | 2.7s
+  epoch  5 | listwise loss 2.8164 | valid GAUC 0.6632 nDCG@5 0.5337 primary 0.5985 | 2.6s
+  epoch  6 | listwise loss 2.8083 | valid GAUC 0.6608 nDCG@5 0.5333 primary 0.5971 | 2.6s
+  epoch  7 | listwise loss 2.7936 | valid GAUC 0.6607 nDCG@5 0.5331 primary 0.5969 | 2.7s
+  epoch  8 | listwise loss 2.7870 | valid GAUC 0.6598 nDCG@5 0.5326 primary 0.5962 | 2.5s
+  epoch  9 | listwise loss 2.7727 | valid GAUC 0.6582 nDCG@5 0.5315 primary 0.5948 | 2.5s
+  early stop at epoch 9
+{"valid": {"GAUC": 0.663226842880249, "nDCG@5": 0.5337000489234924, "primary": 0.5984634160995483, "users": 22377, "rows": 124909}, "primary": 0.5984634160995483}
